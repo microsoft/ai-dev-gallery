@@ -1,6 +1,7 @@
 ﻿// Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License.
 
+using AIDevGallery.Helpers;
 using AIDevGallery.Models;
 using Microsoft.Windows.AI;
 using Microsoft.Windows.AI.Imaging;
@@ -27,8 +28,8 @@ internal static class WcrApiHelpers
 
     private static readonly HashSet<ModelType> LanguageModelBacked = new()
     {
-        ModelType.AionInstruct,
-        ModelType.AionInstructLora,
+        ModelType.WindowsAiLanguageModel,
+        ModelType.WindowsAiLanguageModelLora,
         ModelType.TextSummarizer,
         ModelType.TextRewriter,
         ModelType.TextToTableConverter,
@@ -45,10 +46,10 @@ internal static class WcrApiHelpers
     private static readonly Dictionary<ModelType, Func<AIFeatureReadyState>> CompatibilityCheckers = new()
     {
         {
-            ModelType.AionInstruct, LanguageModel.GetReadyState
+            ModelType.WindowsAiLanguageModel, LanguageModel.GetReadyState
         },
         {
-            ModelType.AionInstructLora, LanguageModel.GetReadyState
+            ModelType.WindowsAiLanguageModelLora, LanguageModel.GetReadyState
         },
         {
             ModelType.TextSummarizer, LanguageModel.GetReadyState
@@ -100,10 +101,10 @@ internal static class WcrApiHelpers
     public static readonly Dictionary<ModelType, Func<IAsyncOperationWithProgress<AIFeatureReadyResult, double>>> EnsureReadyFuncs = new()
     {
         {
-            ModelType.AionInstruct, LanguageModel.EnsureReadyAsync
+            ModelType.WindowsAiLanguageModel, LanguageModel.EnsureReadyAsync
         },
         {
-            ModelType.AionInstructLora, LanguageModel.EnsureReadyAsync
+            ModelType.WindowsAiLanguageModelLora, LanguageModel.EnsureReadyAsync
         },
         {
             ModelType.TextSummarizer, LanguageModel.EnsureReadyAsync
@@ -213,6 +214,11 @@ internal static class WcrApiHelpers
         }
     }
 
+    public static bool IsLanguageModelBacked(ModelType type)
+    {
+        return LanguageModelBacked.Contains(type);
+    }
+
     public static bool IsImageGeneratorBacked(ModelType type)
     {
         return ImageGeneratorBacked.Contains(type);
@@ -226,9 +232,10 @@ internal static class WcrApiHelpers
             return (DefaultHardwareRequirement, DefaultSupportedHardwareUrl);
         }
 
-        var learnMoreUri = string.IsNullOrEmpty(apiDefinition.SupportedHardwareUrl)
+        var supportedHardwareUrl = WindowsAiLanguageModelInfo.GetApiSupportedHardwareUrl(type, apiDefinition);
+        var learnMoreUri = string.IsNullOrEmpty(supportedHardwareUrl)
             ? DefaultSupportedHardwareUrl
-            : apiDefinition.SupportedHardwareUrl!;
+            : supportedHardwareUrl;
 
         var runsOnGpu = apiDefinition.SupportedHardwareAccelerators?.Contains(HardwareAccelerator.GPU) == true;
         var runsOnCpu = apiDefinition.SupportedHardwareAccelerators?.Contains(HardwareAccelerator.CPU) == true;

@@ -11,7 +11,7 @@ internal static class WcrApiCodeSnippet
     public static readonly Dictionary<ModelType, string> Snippets = new Dictionary<ModelType, string>
     {
         {
-            ModelType.AionInstruct, """"
+            ModelType.WindowsAiLanguageModel, """"
             using Microsoft.Windows.AI;
             using Microsoft.Windows.AI.Text;
 
@@ -39,7 +39,7 @@ internal static class WcrApiCodeSnippet
             """"
         },
         {
-            ModelType.AionInstructLora, """"
+            ModelType.WindowsAiLanguageModelLora, """"
             using Microsoft.Windows.AI;
             using Microsoft.Windows.AI.Text;
             var readyState = LanguageModel.GetReadyState();
@@ -84,7 +84,7 @@ internal static class WcrApiCodeSnippet
                 using LanguageModel languageModel = await LanguageModel.CreateAsync();
                 using TextSummarizer textSummarizer = new TextSummarizer(languageModel);
 
-                string prompt = @"Aion Instruct is a local language model that you can integrate into your Windows apps.
+                string prompt = @"The Windows AI Language Model API provides a local language model that you can integrate into your Windows apps.
 
             Through the Windows AI APIs, apps can generate, summarize, and rewrite text locally on supported devices.";
 
@@ -111,7 +111,7 @@ internal static class WcrApiCodeSnippet
                 using LanguageModel languageModel = await LanguageModel.CreateAsync();
                 using TextRewriter textRewriter = new TextRewriter(languageModel);
 
-                string prompt = @"Aion Instruct is a local language model that you can integrate into your Windows apps.
+                string prompt = @"The Windows AI Language Model API provides a local language model that you can integrate into your Windows apps.
 
             Through the Windows AI APIs, apps can generate, summarize, and rewrite text locally on supported devices.";
 

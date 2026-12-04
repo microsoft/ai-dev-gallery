@@ -15,7 +15,7 @@ using System.Threading.Tasks;
 namespace AIDevGallery.Samples.OpenSourceModels.LanguageModels;
 
 [GallerySample(
-    Model1Types = [ModelType.LanguageModels, ModelType.AionInstruct],
+    Model1Types = [ModelType.LanguageModels, ModelType.WindowsAiLanguageModel],
     Scenario = ScenarioType.TextAnalyzeSentimentText,
     NugetPackageReferences = [
         "Microsoft.Extensions.AI"

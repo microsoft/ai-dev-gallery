@@ -98,7 +98,7 @@ This is an attribute that contains the sample icon, links and more that show up 
 ```csharp
 [GallerySample(
     Name = "Paraphrase",
-    Model1Types = [ModelType.LanguageModels, ModelType.AionInstruct],
+    Model1Types = [ModelType.LanguageModels, ModelType.WindowsAiLanguageModel],
     Scenario = ScenarioType.TextParaphraseText,
     NugetPackageReferences = [
         "Microsoft.Extensions.AI"
@@ -260,7 +260,7 @@ To add a sample, follow these steps:
 - Language models
   - Use from navigation params: `await sampleParams.GetIChatClientAsync()`
   - Factory (direct use): `await OnnxRuntimeGenAIChatClientFactory.CreateAsync(modelDir, LlmPromptTemplate?)`
-  - Aion Instruct: `await AionInstructClient.CreateAsync()`
+  - Windows AI Language Model API: `await WindowsAiLanguageModelClient.CreateAsync()`
   - For user-visible generated text, use `chatClient.StreamDisplayTextAsync(...)` (append each callback's text to the display) or `chatClient.GetDisplayText(rawText)` for a completed result. Both leave Windows AI API output untouched; ONNX, Foundry Local, and other providers need the Gallery watermark.
   - Keep the raw response for chat history, moderation, parsing JSON, and other machine consumers. Watermark the extracted text at the point of display, not the input or serialized structure.
 

@@ -253,6 +253,11 @@ internal sealed partial class SampleContainer : UserControl
                     {
                         return;
                     }
+
+                    if (WcrApiHelpers.IsLanguageModelBacked(apiType))
+                    {
+                        _ = WindowsAiLanguageModelInfo.EnsureInitializedAsync();
+                    }
                 }
             }
             catch (OperationCanceledException)
@@ -595,6 +600,11 @@ internal sealed partial class SampleContainer : UserControl
             var op = WcrApiHelpers.EnsureReadyFuncs[_wcrApi.Value]();
             if (await modelDownloader.SetDownloadOperation(op))
             {
+                if (WcrApiHelpers.IsLanguageModelBacked(_wcrApi.Value))
+                {
+                    _ = WindowsAiLanguageModelInfo.EnsureInitializedAsync();
+                }
+
                 // reload sample
                 await ReloadSampleAsync();
             }

@@ -26,14 +26,14 @@ namespace AIDevGallery.Samples.WCRAPIs;
 
 [GallerySample(
     Name = "Knowledge Retrieval (RAG)",
-    Model1Types = [ModelType.KnowledgeRetrieval, ModelType.AionInstruct],
+    Model1Types = [ModelType.KnowledgeRetrieval, ModelType.WindowsAiLanguageModel],
     Scenario = ScenarioType.TextRetrievalAugmentedGeneration,
     Id = "6a526fdd-359f-4eac-9aa6-f01db11ae542",
     SharedCode = [
         SharedCodeEnum.DataItems,
         SharedCodeEnum.Message,
         SharedCodeEnum.ChatTemplateSelector,
-        SharedCodeEnum.AionInstructClient
+        SharedCodeEnum.WindowsAiLanguageModelClient
     ],
     NugetPackageReferences = [
         "CommunityToolkit.Mvvm",
@@ -88,7 +88,8 @@ internal sealed partial class KnowledgeRetrieval : BaseSamplePage
             // Load chat client
             try
             {
-                _model = await AionInstructClient.CreateAsync();
+                _model = await WindowsAiLanguageModelClient.CreateAsync();
+                AIDevGallery.Helpers.WindowsAiLanguageModelInfo.UpdateFromLanguageModel(_model?.GetService<Microsoft.Windows.AI.Text.LanguageModel>()); // <exclude-line>
             }
             catch (Exception ex)
             {

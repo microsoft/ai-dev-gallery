@@ -42,6 +42,7 @@
             </Grid.ColumnDefinitions>
             <Image Width="24" Source="ms-appx:///Assets/ModelIcons/WCRAPI.svg" />
             <TextBlock
+                x:Name="ApiTitleTextBlock"
                 Grid.Column="1"
                 VerticalAlignment="Center"
                 Style="{StaticResource SubtitleTextBlockStyle}"
@@ -210,6 +211,7 @@
                                        FontSize=16}">
                     <controls:Card.TitleContent>
                         <HyperlinkButton
+                            x:Name="ViewDocsHyperlink"
                             Padding="0"
                             AutomationProperties.Name="View documentation"
                             NavigateUri="{x:Bind ModelFamily.DocsUrl}">

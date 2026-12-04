@@ -2,9 +2,11 @@
 // Licensed under the MIT License.
 
 using AIDevGallery.ExternalModelUtils;
+using AIDevGallery.Helpers;
 using AIDevGallery.Samples.SharedCode;
 using AIDevGallery.Utils;
 using Microsoft.Extensions.AI;
+using Microsoft.Windows.AI.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -28,9 +30,15 @@ internal abstract class BaseSampleNavigationParameters(TaskCompletionSource samp
 
     public async Task<IChatClient?> GetIChatClientAsync()
     {
-        if (ChatClientModelPath == $"file://{ModelType.AionInstruct}")
+        if (ChatClientModelPath == $"file://{ModelType.WindowsAiLanguageModel}")
         {
-            return await AionInstructClient.CreateAsync(CancellationToken).ConfigureAwait(false);
+            var client = await WindowsAiLanguageModelClient.CreateAsync(CancellationToken).ConfigureAwait(false);
+            if (client?.GetService<LanguageModel>() is LanguageModel languageModel)
+            {
+                WindowsAiLanguageModelInfo.UpdateFromLanguageModel(languageModel);
+            }
+
+            return client;
         }
         else if (ExternalModelHelper.IsUrlFromExternalProvider(ChatClientModelPath))
         {

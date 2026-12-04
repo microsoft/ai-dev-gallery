@@ -17,22 +17,22 @@ using System.Threading.Tasks;
 namespace AIDevGallery.Samples.WCRAPIs;
 
 [GallerySample(
-    Name = "Generate with Aion Instruct",
-    Model1Types = [ModelType.AionInstruct],
+    Name = "Generate with Language Model",
+    Model1Types = [ModelType.WindowsAiLanguageModel],
     Id = "21f2c4a5-3d8e-4b7a-9c0f-6d2e5f3b1c8d",
     Scenario = ScenarioType.TextGenerateText,
     NugetPackageReferences = [
         "Microsoft.Extensions.AI"
     ],
     Icon = "\uEE6F")]
-internal sealed partial class AionInstructBasic : BaseSamplePage
+internal sealed partial class LanguageModelBasic : BaseSamplePage
 {
     private const int MaxLength = 1000;
     private bool _isProgressVisible;
     private LanguageModel? _languageModel;
     private CancellationTokenSource? _cts;
 
-    public AionInstructBasic()
+    public LanguageModelBasic()
     {
         this.Unloaded += (s, e) => CleanUp();
         this.Loaded += (s, e) => Page_Loaded(); // <exclude-line>
@@ -50,7 +50,7 @@ internal sealed partial class AionInstructBasic : BaseSamplePage
 
                 if (operation.Status != AIFeatureReadyResultState.Success)
                 {
-                    ShowException(null, $"Aion Instruct is not available");
+                    ShowException(null, "Windows AI Language Model API is not available.");
                 }
             }
 
@@ -61,7 +61,7 @@ internal sealed partial class AionInstructBasic : BaseSamplePage
             var msg = readyState == AIFeatureReadyState.DisabledByUser
                 ? "Disabled by user."
                 : "Not supported on this system.";
-            ShowException(null, $"Aion Instruct is not available: {msg}");
+            ShowException(null, $"Windows AI Language Model API is not available: {msg}");
         }
 
         sampleParams.NotifyCompletion();
@@ -108,6 +108,7 @@ internal sealed partial class AionInstructBasic : BaseSamplePage
         IsProgressVisible = true;
 
         _languageModel ??= await LanguageModel.CreateAsync();
+        AIDevGallery.Helpers.WindowsAiLanguageModelInfo.UpdateFromLanguageModel(_languageModel); // <exclude-line>
         _cts?.Cancel();
         _cts = new CancellationTokenSource();
 

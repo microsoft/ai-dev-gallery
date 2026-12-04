@@ -328,7 +328,7 @@ public class ProjectGenerator
         var modelsDetails = ModelDetailsHelper.GetModelDetails(s);
 
         if (modelsDetails[0].ContainsKey(ModelType.LanguageModels) &&
-            modelsDetails[0].ContainsKey(ModelType.AionInstruct))
+            modelsDetails[0].ContainsKey(ModelType.WindowsAiLanguageModel))
         {
             yield return new SampleUIData(
                 $"{s.Name} GenAI",
@@ -339,9 +339,9 @@ public class ProjectGenerator
             };
 
             yield return new SampleUIData(
-                $"{s.Name} Aion Instruct",
+                $"{s.Name} Windows AI Language Model",
                 s,
-                GetModelsToGenerator(s, modelsDetails, modelsDetails[0].First(md => md.Key == ModelType.AionInstruct)))
+                GetModelsToGenerator(s, modelsDetails, modelsDetails[0].First(md => md.Key == ModelType.WindowsAiLanguageModel)))
             {
                 StatusColor = SampleUIData.graySolidColorBrush
             };

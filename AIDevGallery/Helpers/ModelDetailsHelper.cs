@@ -54,11 +54,11 @@ internal static class ModelDetailsHelper
         {
             Id = apiDefinition.Id,
             Icon = apiDefinition.Icon,
-            Name = apiDefinition.Name,
+            Name = WindowsAiLanguageModelInfo.GetApiDisplayName(modelType, apiDefinition),
             HardwareAccelerators = hardwareAccelerators,
             IsUserAdded = false,
             SupportedOnQualcomm = true,
-            ReadmeUrl = apiDefinition.ReadmeUrl,
+            ReadmeUrl = WindowsAiLanguageModelInfo.GetApiReadmeUrl(modelType, apiDefinition),
             Url = $"file://{modelType}",
             License = apiDefinition.License
         };
@@ -213,7 +213,7 @@ internal static class ModelDetailsHelper
             modelDetails.HardwareAccelerators.Contains(HardwareAccelerator.LEMONADE) ||
             modelDetails.Url.StartsWith("useradded-languagemodel", System.StringComparison.InvariantCultureIgnoreCase) ||
             modelDetails.Url.StartsWith("useradded-local-languagemodel", System.StringComparison.InvariantCultureIgnoreCase) ||
-                modelDetails.Url == $"file://{ModelType.AionInstruct}";
+                modelDetails.Url == $"file://{ModelType.WindowsAiLanguageModel}";
     }
 
     public static Visibility ShowWhenWcrApi(ModelDetails modelDetails)

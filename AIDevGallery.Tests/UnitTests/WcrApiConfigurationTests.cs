@@ -160,23 +160,25 @@ public class WcrApiConfigurationTests
     }
 
     [TestMethod]
-    public void LanguageModelApiDefinitionsUseAionInstructBranding()
+    public void LanguageModelApiDefinitionsUseGenericFallbackBranding()
     {
         foreach (var modelType in GetLanguageModelBacked())
         {
-            Assert.AreEqual("Aion Instruct", ModelTypeHelpers.ApiDefinitionDetails[modelType].Category);
+            Assert.AreEqual("Language Model", ModelTypeHelpers.ApiDefinitionDetails[modelType].Category);
         }
 
-        Assert.AreEqual("Aion Instruct LoRA", ModelTypeHelpers.ApiDefinitionDetails[ModelType.AionInstructLora].Name);
+        Assert.AreEqual("Language Model LoRA", ModelTypeHelpers.ApiDefinitionDetails[ModelType.WindowsAiLanguageModelLora].Name);
     }
 
     [TestMethod]
-    public void AionInstructModelDetailsUseRenamedRoutesAndStableIds()
+    public void WindowsAiLanguageModelDetailsUseGenericRoutesAndStableIds()
     {
+        WindowsAiLanguageModelInfo.ResetForTesting();
+
         foreach (var (modelType, id, url) in new[]
         {
-            (ModelType.AionInstruct, "9b56e116-c142-4be1-827c-cb023743aca2", "file://AionInstruct"),
-            (ModelType.AionInstructLora, "6b319cbc-59e5-4ed0-af33-e7575bee7475", "file://AionInstructLora")
+            (ModelType.WindowsAiLanguageModel, "9b56e116-c142-4be1-827c-cb023743aca2", "file://WindowsAiLanguageModel"),
+            (ModelType.WindowsAiLanguageModelLora, "6b319cbc-59e5-4ed0-af33-e7575bee7475", "file://WindowsAiLanguageModelLora")
         })
         {
             var model = ModelDetailsHelper.GetModelDetailsFromApiDefinition(
@@ -185,19 +187,20 @@ public class WcrApiConfigurationTests
 
             Assert.AreEqual(id, model.Id);
             Assert.AreEqual(url, model.Url);
-            Assert.AreEqual(modelType == ModelType.AionInstruct, model.IsLanguageModel());
+            Assert.AreEqual(modelType == ModelType.WindowsAiLanguageModel, model.IsLanguageModel());
         }
     }
 
     [TestMethod]
-    public void LanguageModelCodeSnippetsUseAionInstructBranding()
+    public void LanguageModelCodeSnippetsUseGenericBranding()
     {
         foreach (var modelType in new[] { ModelType.TextSummarizer, ModelType.TextRewriter })
         {
             var snippet = WcrApiCodeSnippet.Snippets[modelType];
 
-            StringAssert.Contains(snippet, "Aion Instruct is a local language model");
+            StringAssert.Contains(snippet, "Windows AI Language Model API");
             Assert.IsFalse(snippet.Contains("Phi Silica", StringComparison.Ordinal));
+            Assert.IsFalse(snippet.Contains("Aion Instruct", StringComparison.Ordinal));
         }
     }
 
@@ -262,7 +265,7 @@ public class WcrApiConfigurationTests
         foreach (var (apiType, requirement) in new[]
         {
             (ModelType.ImageDescription, "A Copilot+ PC is required."),
-            (ModelType.AionInstruct, "A Copilot+ PC, or a Windows 11 PC with a supported GPU, is required."),
+            (ModelType.WindowsAiLanguageModel, "A Copilot+ PC, or a Windows 11 PC with a supported GPU, is required."),
             (ModelType.SpeechRecognition, "A Copilot+ PC, or a Windows 11 PC with a supported CPU, is required.")
         })
         {
@@ -405,15 +408,21 @@ public class WcrApiConfigurationTests
         var source = sample.GetCleanCSCode(GetExportModelInfos(sample), forExport: true);
 
         StringAssert.Contains(source, "LanguageModel.GetReadyState()");
+        Assert.IsFalse(
+            source.Contains(nameof(WindowsAiLanguageModelInfo), StringComparison.Ordinal),
+            "Exported sample code must not reference internal Gallery model identity helpers.");
         AssertNoLanguageModelTokenConfiguration(source);
     }
 
     [TestMethod]
     public void LanguageModelSharedClientExportDoesNotRequireTokenConfiguration()
     {
-        var source = SharedCodeHelpers.GetSource(SharedCodeEnum.AionInstructClient);
+        var source = SharedCodeHelpers.GetSource(SharedCodeEnum.WindowsAiLanguageModelClient);
 
         StringAssert.Contains(source, "LanguageModel.GetReadyState()");
+        Assert.IsFalse(
+            source.Contains(nameof(WindowsAiLanguageModelInfo), StringComparison.Ordinal),
+            "Exported shared client code must stay self-contained.");
         AssertNoLanguageModelTokenConfiguration(source);
     }
 

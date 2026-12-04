@@ -23,8 +23,10 @@ internal class WCRException : Exception
     }
 }
 
-internal class AionInstructClient : IChatClient
+internal class WindowsAiLanguageModelClient : IChatClient
 {
+    public const string ProviderName = "WindowsAiLanguageModel";
+
     // Search Options
     private const SeverityLevel DefaultInputModeration = SeverityLevel.Minimum;
     private const SeverityLevel DefaultOutputModeration = SeverityLevel.Minimum;
@@ -37,10 +39,25 @@ internal class AionInstructClient : IChatClient
 
     public ChatClientMetadata Metadata { get; }
 
-    private AionInstructClient(LanguageModel languageModel)
+    private WindowsAiLanguageModelClient(LanguageModel languageModel)
     {
         _languageModel = languageModel;
-        Metadata = new ChatClientMetadata("AionInstruct", new Uri($"file:///AionInstruct"));
+        Metadata = new ChatClientMetadata(
+            ProviderName,
+            new Uri($"file:///{ProviderName}"),
+            TryGetModelName(languageModel));
+    }
+
+    private static string? TryGetModelName(LanguageModel languageModel)
+    {
+        try
+        {
+            return string.IsNullOrWhiteSpace(languageModel.ModelName) ? null : languageModel.ModelName;
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     private static ChatOptions GetDefaultChatOptions()
@@ -58,13 +75,13 @@ internal class AionInstructClient : IChatClient
         };
     }
 
-    public static async Task<AionInstructClient?> CreateAsync(CancellationToken cancellationToken = default)
+    public static async Task<WindowsAiLanguageModelClient?> CreateAsync(CancellationToken cancellationToken = default)
     {
         var readyState = LanguageModel.GetReadyState();
 
         if (readyState is AIFeatureReadyState.DisabledByUser or AIFeatureReadyState.NotSupportedOnCurrentSystem)
         {
-            throw new WCRException("Aion Instruct is not available: " +
+            throw new WCRException("Windows AI Language Model API is not available: " +
                 readyState switch
                 {
                     AIFeatureReadyState.NotSupportedOnCurrentSystem => "Not supported",
@@ -78,23 +95,23 @@ internal class AionInstructClient : IChatClient
             var operation = await LanguageModel.EnsureReadyAsync();
             if (operation.Status != AIFeatureReadyResultState.Success)
             {
-                throw new WCRException($"Aion Instruct is not available");
+                throw new WCRException("Windows AI Language Model API is not available.");
             }
         }
 
         if (LanguageModel.GetReadyState() is not AIFeatureReadyState.Ready)
         {
-            throw new WCRException("Aion Instruct is not available");
+            throw new WCRException("Windows AI Language Model API is not available.");
         }
 
         var languageModel = await LanguageModel.CreateAsync();
 
         cancellationToken.ThrowIfCancellationRequested();
 #pragma warning disable CA2000 // Dispose objects before losing scope
-        var aionInstructClient = new AionInstructClient(languageModel);
+        var client = new WindowsAiLanguageModelClient(languageModel);
 #pragma warning restore CA2000 // Dispose objects before losing scope
 
-        return aionInstructClient;
+        return client;
     }
 
     public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> chatMessages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>
@@ -203,7 +220,7 @@ internal class AionInstructClient : IChatClient
     {
         return serviceKey is not null ? null :
             serviceType == typeof(LanguageModel) ? _languageModel :
-            serviceType == typeof(AionInstructClient) ? this :
+            serviceType == typeof(WindowsAiLanguageModelClient) ? this :
             serviceType == typeof(IChatClient) ? this :
             serviceType == typeof(ChatClientMetadata) ? Metadata :
             serviceType == typeof(ChatOptions) ? GetDefaultChatOptions() :

@@ -62,8 +62,9 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
-            <TextBlock Style="{StaticResource SubtitleTextBlockStyle}" Text="{x:Bind scenario.Name}" />
+            <TextBlock x:Name="ScenarioTitleTextBlock" Style="{StaticResource SubtitleTextBlockStyle}" Text="{x:Bind scenario.Name}" />
             <TextBlock
+                x:Name="ScenarioDescriptionTextBlock"
                 Grid.Row="1"
                 Text="{x:Bind scenario.Description}"
                 TextWrapping="Wrap" />

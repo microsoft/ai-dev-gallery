@@ -51,17 +51,18 @@ internal sealed partial class TextSummarize : BaseSamplePage
 
                 if (operation.Status != AIFeatureReadyResultState.Success)
                 {
-                    ShowException(null, $"Aion Instruct is not available");
+                    ShowException(null, "Windows AI Language Model API is not available.");
                 }
             }
 
             _languageModel = await LanguageModel.CreateAsync();
             if (_languageModel == null)
             {
-                ShowException(null, "Aion Instruct is not available.");
+                ShowException(null, "Windows AI Language Model API is not available.");
                 return;
             }
 
+            AIDevGallery.Helpers.WindowsAiLanguageModelInfo.UpdateFromLanguageModel(_languageModel); // <exclude-line>
             _textSummarizer = new TextSummarizer(_languageModel);
         }
         else
@@ -69,7 +70,7 @@ internal sealed partial class TextSummarize : BaseSamplePage
             var msg = readyState == AIFeatureReadyState.DisabledByUser
                 ? "Disabled by user."
                 : "Not supported on this system.";
-            ShowException(null, $"Aion Instruct is not available: {msg}");
+            ShowException(null, $"Windows AI Language Model API is not available: {msg}");
         }
 
         sampleParams.NotifyCompletion();

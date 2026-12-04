@@ -19,8 +19,8 @@ using Windows.Storage.Pickers;
 namespace AIDevGallery.Samples.WCRAPIs;
 
 [GallerySample(
-    Name = "Generate with Aion Instruct with Adapter",
-    Model1Types = [ModelType.AionInstructLora],
+    Name = "Generate with LoRA Adapter",
+    Model1Types = [ModelType.WindowsAiLanguageModelLora],
     Id = "3e392b7f-02a8-45e0-bed1-f75186368f12",
     Scenario = ScenarioType.TextLoRAAdapters,
     NugetPackageReferences = [
@@ -28,7 +28,7 @@ namespace AIDevGallery.Samples.WCRAPIs;
     ],
     Icon = "\uEE6F")]
 
-internal sealed partial class AionInstructLoRa : BaseSamplePage
+internal sealed partial class LanguageModelLoRa : BaseSamplePage
 {
     internal enum GenerationType
     {
@@ -47,7 +47,7 @@ internal sealed partial class AionInstructLoRa : BaseSamplePage
     private string _systemPrompt = string.Empty;
     private GenerationType _generationType = GenerationType.All;
 
-    public AionInstructLoRa()
+    public LanguageModelLoRa()
     {
         this.Unloaded += (s, e) => CleanUp();
         this.Loaded += (s, e) => Page_Loaded(); // <exclude-line>
@@ -65,18 +65,19 @@ internal sealed partial class AionInstructLoRa : BaseSamplePage
 
                 if (operation.Status != AIFeatureReadyResultState.Success)
                 {
-                    ShowException(null, $"Aion Instruct is not available");
+                    ShowException(null, "Windows AI Language Model API is not available.");
                 }
             }
 
             _languageModel = await LanguageModel.CreateAsync();
+            AIDevGallery.Helpers.WindowsAiLanguageModelInfo.UpdateFromLanguageModel(_languageModel); // <exclude-line>
         }
         else
         {
             var msg = readyState == AIFeatureReadyState.DisabledByUser
                 ? "Disabled by user."
                 : "Not supported on this system.";
-            ShowException(null, $"Aion Instruct is not available: {msg}");
+            ShowException(null, $"Windows AI Language Model API is not available: {msg}");
         }
 
         sampleParams.NotifyCompletion();
@@ -133,7 +134,7 @@ internal sealed partial class AionInstructLoRa : BaseSamplePage
     {
         if (_languageModel == null)
         {
-            ShowException(null, "Aion Instruct is not available.");
+            ShowException(null, "Windows AI Language Model API is not available.");
             return;
         }
 
@@ -191,7 +192,7 @@ internal sealed partial class AionInstructLoRa : BaseSamplePage
     {
         if (_languageModel == null)
         {
-            ShowException(null, "Aion Instruct is not available.");
+            ShowException(null, "Windows AI Language Model API is not available.");
             return null;
         }
 
@@ -223,13 +224,13 @@ internal sealed partial class AionInstructLoRa : BaseSamplePage
     {
         if (!File.Exists(_adapterFilePath))
         {
-            ShowException(null, "Aion Instruct LoRA adapter not found.");
+            ShowException(null, "LoRA adapter not found.");
             return;
         }
 
         if (_languageModel == null)
         {
-            ShowException(null, "Aion Instruct is not available.");
+            ShowException(null, "Windows AI Language Model API is not available.");
             return;
         }
 

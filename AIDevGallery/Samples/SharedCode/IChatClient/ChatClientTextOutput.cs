@@ -13,7 +13,7 @@ internal static class ChatClientTextOutput
 {
     // This is the provider, not the model/alias selected within ONNX, Foundry Local, etc.
     private static bool NeedsWatermark(IChatClient client) =>
-        client.GetService<ChatClientMetadata>()?.ProviderName is not ("AionInstruct" or "PhiSilica");
+        client.GetService<ChatClientMetadata>()?.ProviderName is not ("WindowsAiLanguageModel" or "AionInstruct" or "PhiSilica");
 
     public static WatermarkedText? CreateDisplayWatermarker(this IChatClient client) =>
         NeedsWatermark(client) ? new() : null;

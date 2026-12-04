@@ -26,12 +26,14 @@ internal sealed partial class APIPage : Page
     private ModelDetails? modelDetails;
     private Sample? sample;
     private string? readmeContents;
+    private string? loadedReadmeUrl;
     private string? codeSnippet;
 
     public APIPage()
     {
         this.InitializeComponent();
         this.ActualThemeChanged += APIPage_ActualThemeChanged;
+        this.Unloaded += APIPage_Unloaded;
     }
 
     private void APIPage_ActualThemeChanged(FrameworkElement sender, object args)
@@ -40,6 +42,50 @@ internal sealed partial class APIPage : Page
         {
             _ = LoadReadme(ModelFamily.ReadmeUrl);
             LoadCodeSnippet(codeSnippet);
+        }
+    }
+
+    private void APIPage_Unloaded(object sender, RoutedEventArgs e)
+    {
+        WindowsAiLanguageModelInfo.ModelInfoChanged -= OnLanguageModelInfoChanged;
+    }
+
+    private void OnLanguageModelInfoChanged(object? sender, ResolvedLanguageModelInfo info)
+    {
+        DispatcherQueue.TryEnqueue(RefreshDynamicLanguageModelMetadata);
+    }
+
+    private void RefreshDynamicLanguageModelMetadata()
+    {
+        if (modelFamilyType is not ModelType apiType ||
+            !WcrApiHelpers.IsLanguageModelBacked(apiType) ||
+            !ModelTypeHelpers.ApiDefinitionDetails.TryGetValue(apiType, out var apiDefinition))
+        {
+            return;
+        }
+
+        var displayName = WindowsAiLanguageModelInfo.GetApiDisplayName(apiType, apiDefinition);
+        var readmeUrl = WindowsAiLanguageModelInfo.GetApiReadmeUrl(apiType, apiDefinition);
+
+        ModelFamily = new ModelFamily
+        {
+            Id = apiDefinition.Id,
+            ReadmeUrl = readmeUrl,
+            DocsUrl = readmeUrl,
+            Name = displayName,
+        };
+
+        ApiTitleTextBlock.Text = displayName;
+        if (Uri.TryCreate(readmeUrl, UriKind.Absolute, out var docsUri))
+        {
+            ViewDocsHyperlink.NavigateUri = docsUri;
+        }
+
+        if (!string.IsNullOrWhiteSpace(readmeUrl) &&
+            !string.Equals(loadedReadmeUrl, readmeUrl, StringComparison.OrdinalIgnoreCase))
+        {
+            readmeContents = null;
+            _ = LoadReadme(readmeUrl);
         }
     }
 
@@ -58,13 +104,31 @@ internal sealed partial class APIPage : Page
         }
         else if (e.Parameter is ModelDetails details)
         {
-            ModelFamily = new ModelFamily
+            var matchingApi = ModelTypeHelpers.ApiDefinitionDetails.FirstOrDefault(kv => kv.Value.Id == details.Id);
+            if (matchingApi.Value != null)
             {
-                Id = details.Id,
-                DocsUrl = details.ReadmeUrl ?? string.Empty,
-                ReadmeUrl = details.ReadmeUrl ?? string.Empty,
-                Name = details.Name
-            };
+                modelFamilyType = matchingApi.Key;
+                var displayName = WindowsAiLanguageModelInfo.GetApiDisplayName(matchingApi.Key, matchingApi.Value);
+                var readmeUrl = WindowsAiLanguageModelInfo.GetApiReadmeUrl(matchingApi.Key, matchingApi.Value);
+                ModelFamily = new ModelFamily
+                {
+                    Id = matchingApi.Value.Id,
+                    DocsUrl = readmeUrl,
+                    ReadmeUrl = readmeUrl,
+                    Name = displayName
+                };
+            }
+            else
+            {
+                ModelFamily = new ModelFamily
+                {
+                    Id = details.Id,
+                    DocsUrl = details.ReadmeUrl ?? string.Empty,
+                    ReadmeUrl = details.ReadmeUrl ?? string.Empty,
+                    Name = details.Name
+                };
+            }
+
             modelDetails = details;
         }
         else if (e.Parameter is ModelType apiType && ModelTypeHelpers.ApiDefinitionDetails.TryGetValue(apiType, out var apiDefinition))
@@ -72,13 +136,15 @@ internal sealed partial class APIPage : Page
             // API
             modelFamilyType = apiType;
             modelDetails = ModelDetailsHelper.GetModelDetailsFromApiDefinition(apiType, apiDefinition);
+            var displayName = WindowsAiLanguageModelInfo.GetApiDisplayName(apiType, apiDefinition);
+            var readmeUrl = WindowsAiLanguageModelInfo.GetApiReadmeUrl(apiType, apiDefinition);
 
             ModelFamily = new ModelFamily
             {
                 Id = apiDefinition.Id,
-                ReadmeUrl = apiDefinition.ReadmeUrl,
-                DocsUrl = apiDefinition.ReadmeUrl,
-                Name = apiDefinition.Name,
+                ReadmeUrl = readmeUrl,
+                DocsUrl = readmeUrl,
+                Name = displayName,
             };
 
             if (!string.IsNullOrWhiteSpace(apiDefinition.SampleIdToShowInDocs))
@@ -150,7 +216,13 @@ internal sealed partial class APIPage : Page
         readmeProgressRing.IsActive = true;
         markdownTextBlock.Text = string.Empty;
 
+        if (!string.Equals(loadedReadmeUrl, url, StringComparison.OrdinalIgnoreCase))
+        {
+            readmeContents = null;
+        }
+
         readmeContents = readmeContents ?? await GithubApi.GetContentsOfTextFile(url);
+        loadedReadmeUrl = url;
         if (!string.IsNullOrWhiteSpace(readmeContents))
         {
             readmeContents = MarkdownHelper.PreprocessMarkdown(readmeContents);
@@ -202,6 +274,8 @@ internal sealed partial class APIPage : Page
     private void Page_Loaded(object sender, RoutedEventArgs e)
     {
         BackgroundShadow.Receivers.Add(ShadowCastGrid);
+        WindowsAiLanguageModelInfo.ModelInfoChanged += OnLanguageModelInfoChanged;
+        RefreshDynamicLanguageModelMetadata();
     }
 
     private void ExportSampleToggle_Click(object sender, RoutedEventArgs e)

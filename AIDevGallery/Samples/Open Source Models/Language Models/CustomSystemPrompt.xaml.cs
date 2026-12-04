@@ -22,7 +22,7 @@ namespace AIDevGallery.Samples.OpenSourceModels.LanguageModels;
 
 [GallerySample(
     Name = "Custom Parameters",
-    Model1Types = [ModelType.LanguageModels, ModelType.AionInstruct],
+    Model1Types = [ModelType.LanguageModels, ModelType.WindowsAiLanguageModel],
     Id = "0d884b79-26ab-47a3-a752-1b8a7fa5737d",
     Icon = "\uE8D4",
     Scenario = ScenarioType.TextCustomParameters,
@@ -50,13 +50,13 @@ internal sealed partial class CustomSystemPrompt : BaseSamplePage, INotifyProper
 
     public List<SeverityLevel> SeverityLevels { get; } = [SeverityLevel.Minimum, SeverityLevel.Low, SeverityLevel.Medium, SeverityLevel.High];
 
-    public bool IsAionInstruct
+    public bool IsWindowsAiLanguageModel
     {
         get;
         private set
         {
             field = value;
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsAionInstruct)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsWindowsAiLanguageModel)));
         }
     }
 
@@ -75,7 +75,7 @@ internal sealed partial class CustomSystemPrompt : BaseSamplePage, INotifyProper
         {
             chatClient = await sampleParams.GetIChatClientAsync();
             chatOptions = GetDefaultChatOptions(chatClient);
-            IsAionInstruct = chatClient?.GetService<ChatClientMetadata>()?.ProviderName == "AionInstruct";
+            IsWindowsAiLanguageModel = chatClient?.GetService<ChatClientMetadata>()?.ProviderName == WindowsAiLanguageModelClient.ProviderName;
             InputTextBox.MaxLength = chatOptions.MaxOutputTokens ?? 0;
         }
         catch (Exception ex)
@@ -83,11 +83,12 @@ internal sealed partial class CustomSystemPrompt : BaseSamplePage, INotifyProper
             ShowException(ex);
         }
 
-        if (IsAionInstruct)
+        if (IsWindowsAiLanguageModel)
         {
-            SetupForAionInstruct();
+            SetupForWindowsAiLanguageModel();
         }
 
+        UpdateGenerateButtonState();
         sampleParams.NotifyCompletion();
     }
 
@@ -326,7 +327,11 @@ internal sealed partial class CustomSystemPrompt : BaseSamplePage, INotifyProper
         }
 
         chatOptions.AdditionalProperties!["min_length"] = (int)MinLengthSlider.Value;
-        chatOptions.MaxOutputTokens = (int)MaxLengthSlider.Value;
+        if (!IsWindowsAiLanguageModel)
+        {
+            chatOptions.MaxOutputTokens = (int)MaxLengthSlider.Value;
+        }
+
         chatOptions.Temperature = (float)TemperatureSlider.Value;
         chatOptions.TopK = (int)TopKSlider.Value;
         chatOptions.TopP = (float)TopPSlider.Value;
@@ -342,19 +347,32 @@ internal sealed partial class CustomSystemPrompt : BaseSamplePage, INotifyProper
 
     private void InputBox_Changed(object sender, TextChangedEventArgs e)
     {
+        UpdateGenerateButtonState();
+    }
+
+    private void UpdateGenerateButtonState()
+    {
         var inputLength = InputTextBox.Text.Length;
         if (inputLength > 0 && chatOptions != null)
         {
-            if (inputLength >= chatOptions.MaxOutputTokens)
+            if (chatOptions.MaxOutputTokens is int maxOutputTokens)
             {
-                InputTextBox.Description = $"{inputLength} of {chatOptions.MaxOutputTokens}. Max characters reached.";
+                if (inputLength >= maxOutputTokens)
+                {
+                    InputTextBox.Description = $"{inputLength} of {maxOutputTokens}. Max characters reached.";
+                }
+                else
+                {
+                    InputTextBox.Description = $"{inputLength} of {maxOutputTokens}";
+                }
+
+                GenerateButton.IsEnabled = inputLength <= maxOutputTokens;
             }
             else
             {
-                InputTextBox.Description = $"{inputLength} of {chatOptions.MaxOutputTokens}";
+                InputTextBox.Description = string.Empty;
+                GenerateButton.IsEnabled = true;
             }
-
-            GenerateButton.IsEnabled = inputLength <= chatOptions.MaxOutputTokens;
         }
         else
         {
@@ -396,11 +414,11 @@ internal sealed partial class CustomSystemPrompt : BaseSamplePage, INotifyProper
         OutputModerationLevel = defaultSeverityLevel;
     }
 
-    private void SetupForAionInstruct()
+    private void SetupForWindowsAiLanguageModel()
     {
         MaxLengthSlider.Visibility = Visibility.Collapsed;
         MinLengthSlider.Visibility = Visibility.Collapsed;
         DoSampleToggle.Visibility = Visibility.Collapsed;
-        AionInstructParams.Visibility = Visibility.Visible;
+        WindowsAiLanguageModelParams.Visibility = Visibility.Visible;
     }
 }

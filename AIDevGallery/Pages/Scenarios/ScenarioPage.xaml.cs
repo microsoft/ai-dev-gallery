@@ -48,10 +48,34 @@ internal sealed partial class ScenarioPage : Page
     {
         this.InitializeComponent();
         this.Loaded += (s, e) =>
-        BackgroundShadow.Receivers.Add(ShadowCastGrid);
+        {
+            BackgroundShadow.Receivers.Add(ShadowCastGrid);
+            WindowsAiLanguageModelInfo.ModelInfoChanged += OnLanguageModelInfoChanged;
+            UpdateDynamicScenarioHeader();
+        };
         App.MainWindow.ModelPicker.SelectedModelsChanged += ModelOrApiPicker_SelectedModelsChanged;
-        this.Unloaded += (s, e) => App.MainWindow.ModelPicker.SelectedModelsChanged -= ModelOrApiPicker_SelectedModelsChanged;
+        this.Unloaded += (s, e) =>
+        {
+            App.MainWindow.ModelPicker.SelectedModelsChanged -= ModelOrApiPicker_SelectedModelsChanged;
+            WindowsAiLanguageModelInfo.ModelInfoChanged -= OnLanguageModelInfoChanged;
+        };
         SampleContainer.CodePaneFocusReturnRequested += SampleContainer_CodePaneFocusReturnRequested;
+    }
+
+    private void OnLanguageModelInfoChanged(object? sender, ResolvedLanguageModelInfo info)
+    {
+        DispatcherQueue.TryEnqueue(UpdateDynamicScenarioHeader);
+    }
+
+    private void UpdateDynamicScenarioHeader()
+    {
+        if (scenario == null)
+        {
+            return;
+        }
+
+        ScenarioTitleTextBlock.Text = WindowsAiLanguageModelInfo.GetScenarioDisplayName(scenario);
+        ScenarioDescriptionTextBlock.Text = WindowsAiLanguageModelInfo.GetScenarioDescription(scenario);
     }
 
     private void SampleContainer_CodePaneFocusReturnRequested(object? sender, EventArgs e)
@@ -88,11 +112,13 @@ internal sealed partial class ScenarioPage : Page
         if (parameter is Scenario scenario)
         {
             this.scenario = scenario;
+            UpdateDynamicScenarioHeader();
             await LoadPicker();
         }
         else if (parameter is SampleNavigationArgs sampleArgs)
         {
             this.scenario = ScenarioCategoryHelpers.AllScenarioCategories.SelectMany(sc => sc.Scenarios).FirstOrDefault(s => s.ScenarioType == sampleArgs.Sample.Scenario);
+            UpdateDynamicScenarioHeader();
             await LoadPicker(sampleArgs.ModelDetails);
 
             if (sampleArgs.OpenCodeView.HasValue && sampleArgs.OpenCodeView.Value)
@@ -354,9 +380,9 @@ internal sealed partial class ScenarioPage : Page
                 Type = MostRecentlyUsedItemType.Scenario,
                 ItemId = scenario!.Id,
                 Icon = scenario.Icon,
-                Description = scenario.Description,
+                Description = WindowsAiLanguageModelInfo.GetScenarioDescription(scenario),
                 SubItemId = modelDetails[0]!.Id,
-                DisplayName = scenario.Name
+                DisplayName = WindowsAiLanguageModelInfo.GetScenarioDisplayName(scenario)
             },
             modelDetails.Select(m => (m!.Id, m.HardwareAccelerators.First())).ToList());
     }

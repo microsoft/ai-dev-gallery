@@ -91,6 +91,7 @@ public class TextWatermarkingTests
     [DataRow("ONNX", true)]
     [DataRow("FoundryLocal", true)]
     [DataRow("Ollama", true)]
+    [DataRow("WindowsAiLanguageModel", false)]
     [DataRow("AionInstruct", false)]
     [DataRow("PhiSilica", false)]
     public async Task DisplayPolicyUsesTheProviderNotTheModelName(string provider, bool shouldMark)

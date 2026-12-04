@@ -14,6 +14,22 @@ internal static class NavigationViewItemHelper
 {
     public static void AppendControlTypeToName(this NavigationViewItem item, string label)
     {
+        static void ApplyName(NavigationViewItem navItem, string itemLabel)
+        {
+            var peer = FrameworkElementAutomationPeer.FromElement(navItem) ?? FrameworkElementAutomationPeer.CreatePeerForElement(navItem);
+            var controlType = peer?.GetLocalizedControlType();
+            if (!string.IsNullOrWhiteSpace(controlType))
+            {
+                AutomationProperties.SetName(navItem, $"{itemLabel}, {controlType}");
+            }
+        }
+
+        if (item.IsLoaded)
+        {
+            ApplyName(item, label);
+            return;
+        }
+
         RoutedEventHandler? loadedHandler = null;
         loadedHandler = (sender, _) =>
         {
@@ -22,13 +38,8 @@ internal static class NavigationViewItemHelper
                 return;
             }
 
-            var peer = FrameworkElementAutomationPeer.FromElement(navItem) ?? FrameworkElementAutomationPeer.CreatePeerForElement(navItem);
-            var controlType = peer?.GetLocalizedControlType();
-            if (!string.IsNullOrWhiteSpace(controlType))
-            {
-                AutomationProperties.SetName(navItem, $"{label}, {controlType}");
-                navItem.Loaded -= loadedHandler;
-            }
+            ApplyName(navItem, label);
+            navItem.Loaded -= loadedHandler;
         };
 
         item.Loaded += loadedHandler;

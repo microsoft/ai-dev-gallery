@@ -1,8 +1,10 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License.
 
+using AIDevGallery.Helpers;
 using AIDevGallery.Models;
 using AIDevGallery.Samples;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -16,7 +18,25 @@ internal sealed partial class APIOverview : Page
     public APIOverview()
     {
         this.InitializeComponent();
+        this.Loaded += APIOverview_Loaded;
+        this.Unloaded += APIOverview_Unloaded;
         SetupAPIs();
+    }
+
+    private void APIOverview_Loaded(object sender, RoutedEventArgs e)
+    {
+        WindowsAiLanguageModelInfo.ModelInfoChanged += OnLanguageModelInfoChanged;
+        SetupAPIs();
+    }
+
+    private void APIOverview_Unloaded(object sender, RoutedEventArgs e)
+    {
+        WindowsAiLanguageModelInfo.ModelInfoChanged -= OnLanguageModelInfoChanged;
+    }
+
+    private void OnLanguageModelInfoChanged(object? sender, ResolvedLanguageModelInfo info)
+    {
+        DispatcherQueue.TryEnqueue(SetupAPIs);
     }
 
     private void SetupAPIs()
@@ -28,7 +48,33 @@ internal sealed partial class APIOverview : Page
             {
                 if (ModelTypeHelpers.ApiDefinitionDetails.TryGetValue(item, out var apiDefinition))
                 {
-                    wcrAPIs.Add(apiDefinition);
+                    var displayName = WindowsAiLanguageModelInfo.GetApiDisplayName(item, apiDefinition);
+                    var displayCategory = WindowsAiLanguageModelInfo.GetApiCategory(item, apiDefinition);
+                    var displayReadmeUrl = WindowsAiLanguageModelInfo.GetApiReadmeUrl(item, apiDefinition);
+
+                    if (displayName == apiDefinition.Name &&
+                        displayCategory == apiDefinition.Category &&
+                        displayReadmeUrl == apiDefinition.ReadmeUrl)
+                    {
+                        wcrAPIs.Add(apiDefinition);
+                    }
+                    else
+                    {
+                        wcrAPIs.Add(new ApiDefinition
+                        {
+                            Id = apiDefinition.Id,
+                            Name = displayName,
+                            Icon = apiDefinition.Icon,
+                            IconGlyph = apiDefinition.IconGlyph,
+                            Description = apiDefinition.Description,
+                            ReadmeUrl = displayReadmeUrl,
+                            License = apiDefinition.License,
+                            SampleIdToShowInDocs = apiDefinition.SampleIdToShowInDocs,
+                            Category = displayCategory,
+                            SupportedHardwareAccelerators = apiDefinition.SupportedHardwareAccelerators,
+                            SupportedHardwareUrl = apiDefinition.SupportedHardwareUrl,
+                        });
+                    }
                 }
             }
         }
@@ -43,7 +89,7 @@ internal sealed partial class APIOverview : Page
             {
                 if (ModelTypeHelpers.ApiDefinitionDetails.TryGetValue(item, out var apiDefinition))
                 {
-                    if (apiDefinition == api)
+                    if (apiDefinition.Id == api.Id)
                     {
                         App.MainWindow.NavigateToPage(item);
                     }

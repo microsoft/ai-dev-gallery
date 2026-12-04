@@ -207,7 +207,7 @@ internal sealed partial class ModelSelectionPage : Page
                     return null;
                 }
 
-                name = apiDefinition.Name ?? key.ToString();
+                name = WindowsAiLanguageModelInfo.GetApiDisplayName(key, apiDefinition);
             }
             else
             {

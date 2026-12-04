@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License.
 
+using AIDevGallery.Helpers;
 using AIDevGallery.Telemetry;
 using AIDevGallery.Telemetry.Events;
 using AIDevGallery.Utils;
@@ -18,6 +19,7 @@ internal sealed partial class HomePage : Page
     public HomePage()
     {
         this.InitializeComponent();
+        this.Unloaded += HomePage_Unloaded;
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
@@ -33,19 +35,38 @@ internal sealed partial class HomePage : Page
             DiagnosticsInfoBar.IsOpen = true;
         }
 
+        WindowsAiLanguageModelInfo.ModelInfoChanged += OnLanguageModelInfoChanged;
         LoadRecentlyUsedItems();
+    }
+
+    private void HomePage_Unloaded(object sender, RoutedEventArgs e)
+    {
+        WindowsAiLanguageModelInfo.ModelInfoChanged -= OnLanguageModelInfoChanged;
+    }
+
+    private void OnLanguageModelInfoChanged(object? sender, ResolvedLanguageModelInfo info)
+    {
+        DispatcherQueue.TryEnqueue(LoadRecentlyUsedItems);
     }
 
     private void LoadRecentlyUsedItems()
     {
+        mostRecentlyUsedItems.Clear();
         if (App.AppData.MostRecentlyUsedItems.Count > 0)
         {
             RecentPanel.Visibility = Visibility.Visible;
 
             foreach (var item in App.AppData.MostRecentlyUsedItems)
             {
-                item.Description = item.Description;
-                mostRecentlyUsedItems.Add(item);
+                mostRecentlyUsedItems.Add(new MostRecentlyUsedItem
+                {
+                    DisplayName = WindowsAiLanguageModelInfo.GetMruDisplayName(item),
+                    SubItemId = item.SubItemId,
+                    Icon = item.Icon,
+                    Description = WindowsAiLanguageModelInfo.GetMruDescription(item),
+                    ItemId = item.ItemId,
+                    Type = item.Type,
+                });
             }
         }
     }

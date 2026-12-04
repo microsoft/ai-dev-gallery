@@ -15,15 +15,38 @@ namespace AIDevGallery.Pages;
 
 internal sealed partial class APISelectionPage : Page
 {
+    private NavigationViewItem? languageModelCategoryItem;
+    private TextBlock? languageModelCategoryTextBlock;
+    private TextBlock? languageModelLoraTextBlock;
+
     public APISelectionPage()
     {
         this.InitializeComponent();
+        this.Loaded += APISelectionPage_Loaded;
+        this.Unloaded += APISelectionPage_Unloaded;
+    }
+
+    private void APISelectionPage_Loaded(object sender, RoutedEventArgs e)
+    {
+        WindowsAiLanguageModelInfo.ModelInfoChanged += OnLanguageModelInfoChanged;
+        UpdateLanguageModelLabels();
+    }
+
+    private void APISelectionPage_Unloaded(object sender, RoutedEventArgs e)
+    {
+        WindowsAiLanguageModelInfo.ModelInfoChanged -= OnLanguageModelInfoChanged;
+    }
+
+    private void OnLanguageModelInfoChanged(object? sender, ResolvedLanguageModelInfo info)
+    {
+        DispatcherQueue.TryEnqueue(UpdateLanguageModelLabels);
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         NavigatedToPageEvent.Log(nameof(APISelectionPage));
         SetupAPIs();
+        _ = WindowsAiLanguageModelInfo.EnsureInitializedAsync();
         NavView.Loaded += (sender, args) =>
         {
             if (e.Parameter is ModelType type)
@@ -67,30 +90,79 @@ internal sealed partial class APISelectionPage : Page
 
     private void SetupAPIs()
     {
+        languageModelCategoryItem = null;
+        languageModelCategoryTextBlock = null;
+        languageModelLoraTextBlock = null;
+
         if (ModelTypeHelpers.ParentMapping.TryGetValue(ModelType.WCRAPIs, out List<ModelType>? innerItems))
         {
             foreach (var item in innerItems)
             {
                 if (ModelTypeHelpers.ApiDefinitionDetails.TryGetValue(item, out var apiDefinition))
                 {
-                    if (!string.IsNullOrWhiteSpace(apiDefinition.Category))
+                    var category = WindowsAiLanguageModelInfo.GetApiCategory(item, apiDefinition);
+                    var displayName = WindowsAiLanguageModelInfo.GetApiDisplayName(item, apiDefinition);
+                    var isLanguageModelBacked = WcrApiHelpers.IsLanguageModelBacked(item);
+
+                    if (!string.IsNullOrWhiteSpace(category))
                     {
-                        NavigationViewItem? existingItem = NavView.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(i => GetContentText(i.Content) == apiDefinition.Category);
+                        NavigationViewItem? existingItem = isLanguageModelBacked
+                            ? languageModelCategoryItem
+                            : NavView.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(i => GetContentText(i.Content) == category);
 
                         if (existingItem == null)
                         {
-                            existingItem = new NavigationViewItem() { Content = CreateWrappedText(apiDefinition.Category), Icon = new FontIcon() { Glyph = "\uF0E2" }, SelectsOnInvoked = false, IsExpanded = true };
-                            existingItem.AppendControlTypeToName(apiDefinition.Category);
+                            var categoryText = CreateWrappedText(category);
+                            existingItem = new NavigationViewItem() { Content = categoryText, Icon = new FontIcon() { Glyph = "\uF0E2" }, SelectsOnInvoked = false, IsExpanded = true };
+                            existingItem.AppendControlTypeToName(category);
                             NavView.MenuItems.Add(existingItem);
+                            if (isLanguageModelBacked)
+                            {
+                                languageModelCategoryItem = existingItem;
+                                languageModelCategoryTextBlock = categoryText;
+                            }
                         }
 
-                        existingItem.MenuItems.Add(new NavigationViewItem() { Content = CreateWrappedText(apiDefinition.Name), Icon = new FontIcon() { Glyph = apiDefinition.IconGlyph }, Tag = item });
+                        var childText = CreateWrappedText(displayName);
+                        var childItem = new NavigationViewItem() { Content = childText, Icon = new FontIcon() { Glyph = apiDefinition.IconGlyph }, Tag = item };
+                        existingItem.MenuItems.Add(childItem);
+                        if (item == ModelType.WindowsAiLanguageModelLora)
+                        {
+                            languageModelLoraTextBlock = childText;
+                        }
                     }
                     else
                     {
-                        NavView.MenuItems.Add(new NavigationViewItem() { Content = CreateWrappedText(apiDefinition.Name), Icon = new FontIcon() { Glyph = apiDefinition.IconGlyph }, Tag = item });
+                        NavView.MenuItems.Add(new NavigationViewItem() { Content = CreateWrappedText(displayName), Icon = new FontIcon() { Glyph = apiDefinition.IconGlyph }, Tag = item });
                     }
                 }
+            }
+        }
+    }
+
+    private void UpdateLanguageModelLabels()
+    {
+        if (languageModelCategoryTextBlock != null)
+        {
+            var category = WindowsAiLanguageModelInfo.CurrentDisplayName;
+            if (languageModelCategoryTextBlock.Text != category)
+            {
+                languageModelCategoryTextBlock.Text = category;
+            }
+
+            if (languageModelCategoryItem != null)
+            {
+                languageModelCategoryItem.AppendControlTypeToName(category);
+            }
+        }
+
+        if (languageModelLoraTextBlock != null &&
+            ModelTypeHelpers.ApiDefinitionDetails.TryGetValue(ModelType.WindowsAiLanguageModelLora, out var loraDefinition))
+        {
+            var loraName = WindowsAiLanguageModelInfo.GetApiDisplayName(ModelType.WindowsAiLanguageModelLora, loraDefinition);
+            if (languageModelLoraTextBlock.Text != loraName)
+            {
+                languageModelLoraTextBlock.Text = loraName;
             }
         }
     }

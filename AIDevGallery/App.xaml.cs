@@ -41,11 +41,13 @@ public partial class App : Application
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
         await LoadSamples();
+        WindowsAiLanguageModelInfo.ModelInfoChanged += (_, _) => GenerateSearchIndex();
         AppActivationArguments appActivationArguments = AppInstance.GetCurrent().GetActivatedEventArgs();
         var activationParam = await ActivationHelper.GetActivationParam(appActivationArguments);
         MainWindow = new MainWindow(activationParam);
 
         MainWindow.Activate();
+        _ = WindowsAiLanguageModelInfo.EnsureInitializedAsync();
     }
 
     internal static List<ModelType> FindSampleItemById(string id)
@@ -119,12 +121,18 @@ public partial class App : Application
 
     private void GenerateSearchIndex()
     {
-        SearchIndex = [];
+        List<SearchResult> searchIndex = [];
         foreach (ScenarioCategory category in ScenarioCategoryHelpers.AllScenarioCategories)
         {
             foreach (Scenario scenario in category.Scenarios)
             {
-                SearchIndex.Add(new SearchResult() { Label = scenario.Name, Icon = scenario.Icon!, Description = scenario.Description!, Tag = scenario });
+                searchIndex.Add(new SearchResult()
+                {
+                    Label = WindowsAiLanguageModelInfo.GetScenarioDisplayName(scenario),
+                    Icon = scenario.Icon!,
+                    Description = WindowsAiLanguageModelInfo.GetScenarioDescription(scenario),
+                    Tag = scenario
+                });
             }
         }
 
@@ -141,19 +149,22 @@ public partial class App : Application
                     {
                         if (ModelTypeHelpers.ModelGroupDetails.TryGetValue(childNavigationItem, out var modelGroup))
                         {
-                            SearchIndex.Add(new SearchResult() { Label = modelGroup.Name, Icon = modelGroup.Icon, Description = modelGroup.Name!, Tag = childNavigationItem });
+                            searchIndex.Add(new SearchResult() { Label = modelGroup.Name, Icon = modelGroup.Icon, Description = modelGroup.Name!, Tag = childNavigationItem });
                         }
                         else if (ModelTypeHelpers.ModelFamilyDetails.TryGetValue(childNavigationItem, out var modelFamily))
                         {
-                            SearchIndex.Add(new SearchResult() { Label = modelFamily.Name, Description = modelFamily.Description, Tag = childNavigationItem });
+                            searchIndex.Add(new SearchResult() { Label = modelFamily.Name, Description = modelFamily.Description, Tag = childNavigationItem });
                         }
                         else if (ModelTypeHelpers.ApiDefinitionDetails.TryGetValue(childNavigationItem, out var apiDefinition))
                         {
-                            SearchIndex.Add(new SearchResult() { Label = apiDefinition.Name, Icon = apiDefinition.Icon, Description = apiDefinition.Name!, Tag = childNavigationItem });
+                            var displayName = WindowsAiLanguageModelInfo.GetApiDisplayName(childNavigationItem, apiDefinition);
+                            searchIndex.Add(new SearchResult() { Label = displayName, Icon = apiDefinition.Icon, Description = displayName, Tag = childNavigationItem });
                         }
                     }
                 }
             }
         }
+
+        SearchIndex = searchIndex;
     }
 }

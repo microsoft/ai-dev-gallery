@@ -82,9 +82,9 @@ internal static partial class SamplesHelper
             AddUnique(SharedCodeEnum.LlmPromptTemplate);
         }
 
-        if (models.Any(m => ModelDetailsHelper.EqualOrParent(m.Key, ModelType.AionInstruct)))
+        if (models.Any(m => ModelDetailsHelper.EqualOrParent(m.Key, ModelType.WindowsAiLanguageModel)))
         {
-            AddUnique(SharedCodeEnum.AionInstructClient);
+            AddUnique(SharedCodeEnum.WindowsAiLanguageModelClient);
         }
 
         if (sharedCode.Contains(SharedCodeEnum.DeviceUtils))
@@ -242,17 +242,17 @@ internal static partial class SamplesHelper
         return modelPromptTemplateSb.ToString();
     }
 
-    private static (string? ChatClientLoaderString, string? ChatClientNamespace) GetChatClientLoaderString(List<SharedCodeEnum> sharedCode, string modelPath, string promptTemplate, bool isAionInstruct, ModelType modelType)
+    private static (string? ChatClientLoaderString, string? ChatClientNamespace) GetChatClientLoaderString(List<SharedCodeEnum> sharedCode, string modelPath, string promptTemplate, bool isWindowsAiLanguageModel, ModelType modelType)
     {
         bool isLanguageModel = ModelDetailsHelper.EqualOrParent(modelType, ModelType.LanguageModels);
-        if (!sharedCode.Contains(SharedCodeEnum.OnnxRuntimeGenAIChatClientFactory) && !sharedCode.Contains(SharedCodeEnum.FoundryLocalChatClientFactory) && !isAionInstruct && !isLanguageModel)
+        if (!sharedCode.Contains(SharedCodeEnum.OnnxRuntimeGenAIChatClientFactory) && !sharedCode.Contains(SharedCodeEnum.FoundryLocalChatClientFactory) && !isWindowsAiLanguageModel && !isLanguageModel)
         {
             return (null, null);
         }
 
-        if (isAionInstruct)
+        if (isWindowsAiLanguageModel)
         {
-            return ("await AionInstructClient.CreateAsync()", null);
+            return ("await WindowsAiLanguageModelClient.CreateAsync()", null);
         }
         else if (ExternalModelHelper.IsUrlFromExternalProvider(modelPath[2..^1]))
         {
@@ -331,14 +331,14 @@ internal static partial class SamplesHelper
                 modelPromptTemplate = cachedModel.Details.PromptTemplate;
             }
 
-            bool isAionInstruct = ModelDetailsHelper.EqualOrParent(modelInfo.Key, ModelType.AionInstruct);
-            if (isAionInstruct)
+            bool isWindowsAiLanguageModel = ModelDetailsHelper.EqualOrParent(modelInfo.Key, ModelType.WindowsAiLanguageModel);
+            if (isWindowsAiLanguageModel)
             {
-                modelPathStr = modelPathStr.Replace($"@\"file://{ModelType.AionInstruct}\"", "string.Empty");
+                modelPathStr = modelPathStr.Replace($"@\"file://{ModelType.WindowsAiLanguageModel}\"", "string.Empty");
             }
 
             var promptTemplate = GetPromptTemplateString(modelPromptTemplate, spaceCount);
-            var (chatClientLoaderString, chatClientNamespace) = GetChatClientLoaderString(sharedCode, modelPathStr, promptTemplate, modelInfos.Any(m => ModelDetailsHelper.EqualOrParent(m.Key, ModelType.AionInstruct)), modelInfo.Key);
+            var (chatClientLoaderString, chatClientNamespace) = GetChatClientLoaderString(sharedCode, modelPathStr, promptTemplate, modelInfos.Any(m => ModelDetailsHelper.EqualOrParent(m.Key, ModelType.WindowsAiLanguageModel)), modelInfo.Key);
             if (chatClientLoaderString != null)
             {
                 cleanCsSource = cleanCsSource.Replace(search, chatClientLoaderString);

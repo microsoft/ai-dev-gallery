@@ -52,7 +52,7 @@ internal sealed partial class DescribeYourChange : BaseSamplePage
 
                 if (operation.Status != AIFeatureReadyResultState.Success)
                 {
-                    ShowException(null, $"Aion Instruct is not available");
+                    ShowException(null, "Windows AI Language Model API is not available.");
                     return;
                 }
             }
@@ -60,10 +60,11 @@ internal sealed partial class DescribeYourChange : BaseSamplePage
             _languageModel = await LanguageModel.CreateAsync();
             if (_languageModel == null)
             {
-                ShowException(null, "Aion Instruct is not available.");
+                ShowException(null, "Windows AI Language Model API is not available.");
                 return;
             }
 
+            AIDevGallery.Helpers.WindowsAiLanguageModelInfo.UpdateFromLanguageModel(_languageModel); // <exclude-line>
             _textRewriter = new TextRewriter(_languageModel);
         }
         else
@@ -71,7 +72,7 @@ internal sealed partial class DescribeYourChange : BaseSamplePage
             var msg = readyState == AIFeatureReadyState.DisabledByUser
                 ? "Disabled by user."
                 : "Not supported on this system.";
-            ShowException(null, $"Aion Instruct is not available: {msg}");
+            ShowException(null, $"Windows AI Language Model API is not available: {msg}");
         }
 
         sampleParams.NotifyCompletion();

@@ -6,6 +6,7 @@ using AIDevGallery.Models;
 using AIDevGallery.Samples;
 using AIDevGallery.Telemetry.Events;
 using AIDevGallery.Utils;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
 using System.Collections.Generic;
@@ -26,15 +27,36 @@ internal sealed partial class ScenarioSelectionPage : Page
     ];
 
     private Scenario? selectedScenario;
+    private NavigationViewItem? loraScenarioNavItem;
+    private ToolTip? loraScenarioToolTip;
 
     public ScenarioSelectionPage()
     {
         this.InitializeComponent();
+        this.Loaded += ScenarioSelectionPage_Loaded;
+        this.Unloaded += ScenarioSelectionPage_Unloaded;
+    }
+
+    private void ScenarioSelectionPage_Loaded(object sender, RoutedEventArgs e)
+    {
+        WindowsAiLanguageModelInfo.ModelInfoChanged += OnLanguageModelInfoChanged;
+        UpdateDynamicScenarioLabels();
+    }
+
+    private void ScenarioSelectionPage_Unloaded(object sender, RoutedEventArgs e)
+    {
+        WindowsAiLanguageModelInfo.ModelInfoChanged -= OnLanguageModelInfoChanged;
+    }
+
+    private void OnLanguageModelInfoChanged(object? sender, ResolvedLanguageModelInfo info)
+    {
+        DispatcherQueue.TryEnqueue(UpdateDynamicScenarioLabels);
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         SetUpScenarios();
+        _ = WindowsAiLanguageModelInfo.EnsureInitializedAsync();
 
         NavigatedToPageEvent.Log(nameof(ScenarioSelectionPage));
 
@@ -105,6 +127,8 @@ internal sealed partial class ScenarioSelectionPage : Page
 
     private void SetUpScenarios(string? filter = null)
     {
+        loraScenarioNavItem = null;
+        loraScenarioToolTip = null;
         NavView.MenuItems.Clear();
         NavView.MenuItems.Add(new NavigationViewItem() { Content = "Overview", Icon = new FontIcon() { Glyph = "\uF0E2" }, Tag = "Overview" });
         NavView.MenuItems.Add(new NavigationViewItemSeparator());
@@ -139,10 +163,16 @@ internal sealed partial class ScenarioSelectionPage : Page
                     }
                 }
 
-                NavigationViewItem currNavItem = new() { Content = scenario.Name, Tag = scenario };
-                ToolTip secnarioToolTip = new() { Content = scenario.Name };
+                var scenarioDisplayName = WindowsAiLanguageModelInfo.GetScenarioDisplayName(scenario);
+                NavigationViewItem currNavItem = new() { Content = scenarioDisplayName, Tag = scenario };
+                ToolTip secnarioToolTip = new() { Content = scenarioDisplayName };
                 ToolTipService.SetToolTip(currNavItem, secnarioToolTip);
                 categoryMenu.MenuItems.Add(currNavItem);
+                if (scenario.ScenarioType == ScenarioType.TextLoRAAdapters)
+                {
+                    loraScenarioNavItem = currNavItem;
+                    loraScenarioToolTip = secnarioToolTip;
+                }
             }
 
             categoryMenu.SelectsOnInvoked = false;
@@ -150,6 +180,23 @@ internal sealed partial class ScenarioSelectionPage : Page
             if (categoryMenu.MenuItems.Count > 0)
             {
                 NavView.MenuItems.Add(categoryMenu);
+            }
+        }
+    }
+
+    private void UpdateDynamicScenarioLabels()
+    {
+        if (loraScenarioNavItem is { Tag: Scenario loraScenario })
+        {
+            var displayName = WindowsAiLanguageModelInfo.GetScenarioDisplayName(loraScenario);
+            if (!Equals(loraScenarioNavItem.Content, displayName))
+            {
+                loraScenarioNavItem.Content = displayName;
+            }
+
+            if (loraScenarioToolTip != null && !Equals(loraScenarioToolTip.Content, displayName))
+            {
+                loraScenarioToolTip.Content = displayName;
             }
         }
     }
