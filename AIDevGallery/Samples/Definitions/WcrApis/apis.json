@@ -230,8 +230,8 @@
         "ReadmeUrl": "https://github.com/MicrosoftDocs/windows-ai-docs/blob/docs/docs/apis/video-super-resolution.md",
         "License": "ms-pl",
         "SampleIdToShowInDocs": "c3252e18-1d47-4689-adae-78fc66968650",
-        "SupportedHardwareAccelerators": [ "NPU", "CPU" ],
-        "SupportedHardwareUrl": "https://learn.microsoft.com/windows/ai/apis/video-super-resolution#supported-hardware"
+        "SupportedHardwareAccelerators": [ "NPU", "GPU", "CPU" ],
+        "SupportedHardwareUrl": "https://github.com/MicrosoftDocs/windows-ai-docs/blob/docs/docs/apis/video-super-resolution-device-selection.md"
       },
       "SpeechRecognition": {
         "Id": "0d4f1c2a-7e3b-4c9e-9b8a-1f2d3c4b5a60",
