@@ -217,6 +217,11 @@ internal class ModelSourceGenerator : IIncrementalGenerator
                 .ToDictionary(kp => kp.Key, kp => (ModelFamily)kp.Value);
         GenerateModelFamilyDetails(sourceBuilder, modelFamilies);
 
+        var disabledApiTypes = modelTypes
+            .Where(kp => kp.Value is ApiDefinition { IsDisabled: true })
+            .Select(kp => $"ModelType.{kp.Key}");
+        sourceBuilder.AppendLine($$"""    internal static IReadOnlySet<ModelType> DisabledApiTypes { get; } = new HashSet<ModelType> { {{string.Join(", ", disabledApiTypes)}} };""");
+
         var apiDefinitions = modelTypes
                 .Where(kp => kp.Value is ApiDefinition { IsDisabled: false })
                 .ToDictionary(kp => kp.Key, kp => (ApiDefinition)kp.Value);
@@ -414,7 +419,7 @@ internal class ModelSourceGenerator : IIncrementalGenerator
 
         foreach (var apiGroup in modelGroups.Where(kp => kp.Value is ApiGroup).ToDictionary(kp => kp.Key, kp => (ApiGroup)kp.Value))
         {
-            Print(apiGroup.Key, apiGroup.Value.Apis.Where(m => !m.Value.IsDisabled).Select(m => m.Key));
+            Print(apiGroup.Key, apiGroup.Value.Apis.Keys.Where(apiDefinitions.ContainsKey));
         }
 
         foreach (var modelFamilyType in modelFamilies)

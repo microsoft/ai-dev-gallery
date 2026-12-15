@@ -369,12 +369,6 @@ internal class SamplesSourceGenerator : IIncrementalGenerator
                         return null;
                     }
 
-                    var isDisabledArg = attributeData.NamedArguments.FirstOrDefault(a => a.Key == "IsDisabled");
-                    if (isDisabledArg.Value is { IsNull: false, Kind: TypedConstantKind.Primitive, Value: true })
-                    {
-                        return null;
-                    }
-
                     var filePath = context.TargetSymbol!.Locations[0].SourceTree!.FilePath;
                     var folder = Path.GetDirectoryName(filePath);
                     var fileNameWithoutExtension = Path.GetFileNameWithoutExtension(filePath);
@@ -452,6 +446,22 @@ internal class SamplesSourceGenerator : IIncrementalGenerator
                 [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
                 internal static class SampleDetails
                 {
+                    static SampleDetails()
+                    {
+                        if (ModelTypeHelpers.DisabledApiTypes.Count == 0)
+                        {
+                            return;
+                        }
+
+                        foreach (var sample in Samples)
+                        {
+                            sample.Model1Types.RemoveAll(ModelTypeHelpers.DisabledApiTypes.Contains);
+                            sample.Model2Types?.RemoveAll(ModelTypeHelpers.DisabledApiTypes.Contains);
+                        }
+
+                        Samples.RemoveAll(sample => sample.Model1Types.Count == 0 || sample.Model2Types is { Count: 0 });
+                    }
+
                     private static List<SharedCodeEnum> GetSharedCodeFrom(System.Type type)
                     {
                         return type.GetCustomAttributes(typeof(GallerySampleAttribute), false)
