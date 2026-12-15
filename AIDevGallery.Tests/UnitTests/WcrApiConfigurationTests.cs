@@ -263,7 +263,7 @@ public class WcrApiConfigurationTests
         {
             (ModelType.ImageDescription, "A Copilot+ PC is required."),
             (ModelType.AionInstruct, "A Copilot+ PC, or a Windows 11 PC with a supported GPU, is required."),
-            (ModelType.SpeechRecognition, "A Copilot+ PC, or a Windows 11 PC with a supported CPU, is required.")
+            (ModelType.VideoSuperRes, "A Copilot+ PC, or a Windows 11 PC with a supported CPU, is required.")
         })
         {
             var compatibility = ModelCompatibility.GetApiCompatibility(apiType, AIFeatureReadyState.DisabledByUser);
@@ -355,9 +355,9 @@ public class WcrApiConfigurationTests
     }
 
     [TestMethod]
-    public void GetHardwareRequirementInfoSpeechAndVsrMentionCpu()
+    public void GetHardwareRequirementInfoCpuCapableApisMentionCpu()
     {
-        foreach (var modelType in new[] { ModelType.SpeechRecognition, ModelType.VideoSuperRes })
+        foreach (var modelType in new[] { ModelType.VideoSuperRes })
         {
             var (requirement, _) = WcrApiHelpers.GetHardwareRequirementInfo(modelType);
 
@@ -366,6 +366,22 @@ public class WcrApiConfigurationTests
                 "CPU",
                 $"{modelType} also runs on CPU, so its requirement should mention CPU.");
         }
+    }
+
+    [TestMethod]
+    public void DisabledSpeechRecognitionIsHiddenFromGallery()
+    {
+        Assert.IsFalse(
+            ModelTypeHelpers.ApiDefinitionDetails.ContainsKey(ModelType.SpeechRecognition),
+            "Disabled SpeechRecognition API should not appear in ApiDefinitionDetails.");
+
+        Assert.IsFalse(
+            ModelTypeHelpers.ParentMapping[ModelType.WCRAPIs].Contains(ModelType.SpeechRecognition),
+            "Disabled SpeechRecognition API should not appear in WCRAPIs ParentMapping.");
+
+        Assert.IsFalse(
+            SampleDetails.Samples.Any(s => s.Model1Types.Contains(ModelType.SpeechRecognition)),
+            "Disabled SpeechRecognition sample should not appear in SampleDetails.Samples.");
     }
 
     [TestMethod]

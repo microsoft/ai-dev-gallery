@@ -31,7 +31,8 @@ namespace AIDevGallery.Samples.WCRAPIs;
     Model1Types = [ModelType.SpeechRecognition],
     Scenario = ScenarioType.AudioAndVideoTranscribeLiveAudio,
     Id = "9c5b2e8a-1f7d-4d3c-9e6a-3b1c8e7f4d20",
-    Icon = "\uE720")]
+    Icon = "\uE720",
+    IsDisabled = true)]
 internal sealed partial class SpeechRecognition : BaseSamplePage
 {
     private SpeechRecognitionModel? _speechModel;

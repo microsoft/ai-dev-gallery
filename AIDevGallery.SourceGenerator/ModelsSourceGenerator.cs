@@ -218,7 +218,7 @@ internal class ModelSourceGenerator : IIncrementalGenerator
         GenerateModelFamilyDetails(sourceBuilder, modelFamilies);
 
         var apiDefinitions = modelTypes
-                .Where(kp => kp.Value is ApiDefinition)
+                .Where(kp => kp.Value is ApiDefinition { IsDisabled: false })
                 .ToDictionary(kp => kp.Key, kp => (ApiDefinition)kp.Value);
         GenerateApiDefinitionDetails(sourceBuilder, apiDefinitions);
 
@@ -414,7 +414,7 @@ internal class ModelSourceGenerator : IIncrementalGenerator
 
         foreach (var apiGroup in modelGroups.Where(kp => kp.Value is ApiGroup).ToDictionary(kp => kp.Key, kp => (ApiGroup)kp.Value))
         {
-            Print(apiGroup.Key, apiGroup.Value.Apis.Select(m => m.Key));
+            Print(apiGroup.Key, apiGroup.Value.Apis.Where(m => !m.Value.IsDisabled).Select(m => m.Key));
         }
 
         foreach (var modelFamilyType in modelFamilies)

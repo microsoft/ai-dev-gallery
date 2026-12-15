@@ -244,7 +244,8 @@
         "SampleIdToShowInDocs": "9c5b2e8a-1f7d-4d3c-9e6a-3b1c8e7f4d20",
         "Category": "Speech",
         "SupportedHardwareAccelerators": [ "NPU", "CPU" ],
-        "SupportedHardwareUrl": "https://learn.microsoft.com/windows/ai/apis/speech-recognition#supported-hardware"
+        "SupportedHardwareUrl": "https://learn.microsoft.com/windows/ai/apis/speech-recognition#supported-hardware",
+        "IsDisabled": true
       }
     }
   }

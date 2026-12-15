@@ -364,7 +364,13 @@ internal class SamplesSourceGenerator : IIncrementalGenerator
 
                     WellKnownTypeSymbols typeSymbols = new(context.SemanticModel.Compilation);
 
-                    if (!typeSymbol.TryGetAttributeWithType(typeSymbols.GallerySampleAttribute, out AttributeData? attributeData))
+                    if (!typeSymbol.TryGetAttributeWithType(typeSymbols.GallerySampleAttribute, out AttributeData? attributeData) || attributeData == null)
+                    {
+                        return null;
+                    }
+
+                    var isDisabledArg = attributeData.NamedArguments.FirstOrDefault(a => a.Key == "IsDisabled");
+                    if (isDisabledArg.Value is { IsNull: false, Kind: TypedConstantKind.Primitive, Value: true })
                     {
                         return null;
                     }
@@ -385,11 +391,6 @@ internal class SamplesSourceGenerator : IIncrementalGenerator
                     var sampleXamlCsFile = Directory.GetFiles(folder).Where(f => f.EndsWith($"\\{fileNameWithoutExtension}.xaml.cs", StringComparison.InvariantCultureIgnoreCase)).FirstOrDefault();
 
                     var sampleXamlCsFileContent = SampleSourceCleanUp(File.ReadAllText(sampleXamlCsFile), sampleXamlCsFile, SamplesConstants.BaseNamespace, true, fileNameWithoutExtension);
-
-                    if (attributeData == null)
-                    {
-                        return null;
-                    }
 
                     try
                     {

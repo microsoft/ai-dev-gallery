@@ -18,4 +18,5 @@ internal sealed class GallerySampleAttribute : Attribute
     public SharedCodeEnum[]? SharedCode { get; init; }
     public string[]? NugetPackageReferences { get; init; }
     public string[]? AssetFilenames { get; init; }
+    public bool IsDisabled { get; init; }
 }
