@@ -75,8 +75,14 @@ internal sealed partial class VideoSuperRes : BaseSamplePage
             if (CameraPreviewControl.CameraHelper is { } cameraHelper)
             {
                 cameraHelper.FrameArrived -= CameraPreviewControl_FrameArrived;
-                CameraPreviewControl.Stop();
-                await cameraHelper.CleanUpAsync();
+                try
+                {
+                    CameraPreviewControl.Stop();
+                }
+                finally
+                {
+                    await cameraHelper.CleanUpAsync();
+                }
             }
         }
         catch (Exception ex)
@@ -159,12 +165,35 @@ internal sealed partial class VideoSuperRes : BaseSamplePage
 
     private void CameraPreviewControl_FrameArrived(object? sender, FrameEventArgs e)
     {
-        if (e.VideoFrame is not { } frame || !_frameProcessingLock.Wait(0))
+        if (!_frameProcessingLock.Wait(0))
         {
             return;
         }
 
-        if (!DispatcherQueue.TryEnqueue(async () => await ProcessFrameAsync(frame)))
+        VideoFrame? frame = null;
+        try
+        {
+            frame = e.VideoFrame;
+            if (frame != null && DispatcherQueue.TryEnqueue(async () => await ProcessFrameAsync(frame)))
+            {
+                return;
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"Failed to queue camera frame: {ex.Message}");
+        }
+
+        ReleaseFrame(frame);
+    }
+
+    private void ReleaseFrame(VideoFrame? frame)
+    {
+        try
+        {
+            frame?.Dispose();
+        }
+        finally
         {
             _frameProcessingLock.Release();
         }
@@ -199,7 +228,7 @@ internal sealed partial class VideoSuperRes : BaseSamplePage
         }
         finally
         {
-            _frameProcessingLock.Release();
+            ReleaseFrame(frame);
         }
 
         if (failure != null)
