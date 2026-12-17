@@ -30,6 +30,10 @@ creates a new scaler so unrelated streams do not share temporal history.
 Unsupported scenario/device combinations are not offered in the device list.
 An offered explicit device can still fail if the hardware/runtime is ineligible.
 
+GPU processing requires native FP16 shader operations and at least 512
+driver-reported total lanes. Gaming has no CPU fallback, including with Automatic
+selection. See the [public device-selection requirements](https://learn.microsoft.com/windows/ai/apis/video-super-resolution-device-selection#gpu-requirements).
+
 There is no video export, seeking/timeline editor, benchmark suite, private API,
 or internal feature switch. Timing excludes some capture/conversion/display
 costs and is not a performance qualification.
@@ -98,10 +102,19 @@ test device with `--video <path>`. Playback checks then use that exact file
 without requiring an encoder. Add `--camera` to check three physical-camera
 frames and stopping; the camera check does not save captured images.
 
-`results.json` records failures and loaded runtime versions. The runner returns
-a nonzero exit code when a check fails. These checks do not qualify physical
-camera behavior, every accelerator, screen-reader use, contrast themes, image
-quality, or real-time performance.
+Add `--matrix` to exercise every supported scenario/device pair, including
+Automatic selection. Frame checks cover all offered quality preferences and
+1x/2x output, reuse, and dimension changes; stabilization stays at Automatic
+quality and 1x. Video playback checks cover each pair with Automatic quality.
+Run this mode serially on an idle device. An unavailable or ineligible explicit
+device is reported as a failure, not silently skipped or replaced by another
+device. Matrix-case creation requests have a two-minute cancellation deadline;
+synchronous inference must still finish before resources can be disposed.
+
+`results.json` records failures, process/OS architecture, desktop session ID, and
+loaded runtime versions. The runner returns a nonzero exit code when a check fails.
+These checks do not qualify physical camera behavior, every accelerator,
+screen-reader use, contrast themes, image quality, or real-time performance.
 
 ## Code map
 

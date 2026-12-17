@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.WindowsRuntime;
 using System.Text.Json;
 using System.Threading;
@@ -33,11 +34,16 @@ internal static class Program
         string? outputDirectory = null;
         string? suppliedVideo = null;
         bool checkCamera = false;
+        bool checkMatrix = false;
         for (int index = 0; index < args.Length; ++index)
         {
             if (args[index] == "--camera")
             {
                 checkCamera = true;
+            }
+            else if (args[index] == "--matrix")
+            {
+                checkMatrix = true;
             }
             else if ((args[index] is "--output" or "--video") && index + 1 < args.Length)
             {
@@ -60,7 +66,7 @@ internal static class Program
 
         if (outputDirectory is null)
         {
-            Console.Error.WriteLine("Usage: VideoScalerPrototype.Checks.exe --output <new-results-directory> [--video <fixture.mp4>] [--camera]");
+            Console.Error.WriteLine("Usage: VideoScalerPrototype.Checks.exe --output <new-results-directory> [--video <fixture.mp4>] [--camera] [--matrix]");
             return 2;
         }
 
@@ -111,12 +117,7 @@ internal static class Program
             using FrameProcessor processor = await FrameProcessor.CreateAsync(settings, CancellationToken.None);
             foreach ((int width, int height) in new[] { (642, 482), (642, 482), (320, 240) })
             {
-                using SoftwareBitmap input = CreatePattern(width, height, 0);
-                using ProcessedFrame output = await Task.Run(() => processor.Process(input));
-                Check(output.Bitmap.PixelWidth == width * 2 && output.Bitmap.PixelHeight == height * 2, "Incorrect upscaled dimensions.");
-                byte[] pixels = new byte[output.Bitmap.PixelWidth * output.Bitmap.PixelHeight * 4];
-                output.Bitmap.CopyToBuffer(pixels.AsBuffer());
-                Check(pixels.Where((_, index) => index % 4 == 0).Distinct().Take(2).Count() == 2, "Processed output is constant.");
+                await CheckProcessedFrameAsync(processor, width, height, settings.Scale, 0);
             }
         });
         await RunAsync("stabilization-ordered-frames", async () =>
@@ -131,6 +132,26 @@ internal static class Program
             }
         });
 
+        if (checkMatrix)
+        {
+            foreach (ScalerSettings settings in MatrixSettings(includeQualityAndScaleVariants: true))
+            {
+                await RunAsync(
+                    $"matrix-frames-{SettingsName(settings)}",
+                    async () =>
+                    {
+                        using CancellationTokenSource cancellation = new(TimeSpan.FromMinutes(2));
+                        using FrameProcessor processor = await FrameProcessor.CreateAsync(settings, cancellation.Token);
+                        int frameIndex = 0;
+                        foreach ((int width, int height) in new[] { (640, 360), (640, 360), (320, 240) })
+                        {
+                            cancellation.Token.ThrowIfCancellationRequested();
+                            await CheckProcessedFrameAsync(processor, width, height, settings.Scale, frameIndex++);
+                        }
+                    });
+            }
+        }
+
         StorageFile? video = null;
         if (suppliedVideo is not null)
         {
@@ -144,9 +165,16 @@ internal static class Program
         if (video is not null)
         {
             StorageFile validVideo = video;
-            await RunAsync("video-play-pause-resume-and-end", () => CheckPlaybackAsync(validVideo));
+            await RunAsync("video-play-pause-resume-and-end", () => CheckPlaybackAsync(validVideo, CpuSettings()));
             await RunAsync("stop-waits-for-preview-and-invalidates-results", () => CheckStopBarrierAsync(validVideo));
             await RunAsync("decode-failure-and-source-recovery", () => CheckRecoveryAsync(directory, validVideo));
+            if (checkMatrix)
+            {
+                foreach (ScalerSettings settings in MatrixSettings(includeQualityAndScaleVariants: false))
+                {
+                    await RunAsync($"matrix-playback-{SettingsName(settings)}", () => CheckPlaybackAsync(validVideo, settings));
+                }
+            }
         }
         else
         {
@@ -162,15 +190,60 @@ internal static class Program
         {
             TimestampUtc = DateTime.UtcNow,
             SessionId = Process.GetCurrentProcess().SessionId,
+            ProcessArchitecture = RuntimeInformation.ProcessArchitecture.ToString(),
+            OsArchitecture = RuntimeInformation.OSArchitecture.ToString(),
             UserInteractive = Environment.UserInteractive,
             PackageFullName = packageFullName,
             CapabilityStatus = capabilityStatus,
             FixtureSource = suppliedVideo is null ? "generated" : "supplied",
+            MatrixRequested = checkMatrix,
             Results,
             RuntimeVersions = GetRuntimeVersions(),
         };
         await File.WriteAllTextAsync(Path.Combine(directory, "results.json"), JsonSerializer.Serialize(report, ReportOptions));
         return Results.All(result => result.Passed) ? 0 : 1;
+    }
+
+    private static IEnumerable<ScalerSettings> MatrixSettings(bool includeQualityAndScaleVariants)
+    {
+        foreach (VideoScalerScenario scenario in Enum.GetValues<VideoScalerScenario>())
+        {
+            bool stabilization = scenario == VideoScalerScenario.Stabilization;
+            VideoScalerQualityPreference[] qualities = stabilization || !includeQualityAndScaleVariants
+                ? [VideoScalerQualityPreference.Automatic]
+                : Enum.GetValues<VideoScalerQualityPreference>();
+            int[] scales = stabilization ? [1] : includeQualityAndScaleVariants ? [1, 2] : [2];
+            foreach (VideoScalerExecutionDevice device in Enum.GetValues<VideoScalerExecutionDevice>())
+            {
+                if (!ScalerSettings.SupportsDevice(scenario, device))
+                {
+                    continue;
+                }
+
+                foreach (VideoScalerQualityPreference quality in qualities)
+                {
+                    foreach (int scale in scales)
+                    {
+                        yield return new ScalerSettings(scenario, device, quality, scale);
+                    }
+                }
+            }
+        }
+    }
+
+    private static string SettingsName(ScalerSettings settings)
+    {
+        return $"{settings.Scenario}-{settings.Device}-{settings.Quality}-{settings.Scale}x";
+    }
+
+    private static async Task CheckProcessedFrameAsync(FrameProcessor processor, int width, int height, int scale, int shift)
+    {
+        using SoftwareBitmap input = CreatePattern(width, height, shift);
+        using ProcessedFrame output = await Task.Run(() => processor.Process(input));
+        Check(output.Bitmap.PixelWidth == width * scale && output.Bitmap.PixelHeight == height * scale, "Incorrect output dimensions.");
+        byte[] pixels = new byte[checked(output.Bitmap.PixelWidth * output.Bitmap.PixelHeight * 4)];
+        output.Bitmap.CopyToBuffer(pixels.AsBuffer());
+        Check(pixels.Where((_, index) => index % 4 == 0).Distinct().Take(2).Count() == 2, "Processed output is constant.");
     }
 
     private static async Task CheckCameraAsync()
@@ -206,7 +279,7 @@ internal static class Program
         Check(Volatile.Read(ref frames) == stoppedAt && !pipeline.IsActive, "Camera callbacks continued after stop.");
     }
 
-    private static async Task CheckPlaybackAsync(StorageFile video)
+    private static async Task CheckPlaybackAsync(StorageFile video, ScalerSettings settings)
     {
         int frames = 0;
         TimeSpan? previous = null;
@@ -218,7 +291,7 @@ internal static class Program
             (input, output, generation, position) =>
             {
                 Check(
-                    input.PixelWidth * 2 == output.Bitmap.PixelWidth && input.PixelHeight * 2 == output.Bitmap.PixelHeight,
+                    input.PixelWidth * settings.Scale == output.Bitmap.PixelWidth && input.PixelHeight * settings.Scale == output.Bitmap.PixelHeight,
                     "The paired preview does not have the requested output dimensions.");
                 Check(position is not null && (previous is null || position >= previous), "Video frames were reordered.");
                 previous = position;
@@ -245,7 +318,8 @@ internal static class Program
 
                 ended.TrySetResult(error);
             });
-        await pipeline.StartFileAsync(video, CpuSettings(), CancellationToken.None);
+        using CancellationTokenSource cancellation = new(TimeSpan.FromMinutes(2));
+        await pipeline.StartFileAsync(video, settings, cancellation.Token);
         await firstFrames.Task.WaitAsync(TimeSpan.FromSeconds(60));
         pipeline.SetPaused(true);
         int pausedAt = Volatile.Read(ref frames);
@@ -404,15 +478,17 @@ internal static class Program
 
     private static async Task RunAsync(string name, Func<Task> action)
     {
+        Console.WriteLine($"{name}: START");
+        long start = Stopwatch.GetTimestamp();
         try
         {
             await action();
-            Results.Add(new CheckResult(name, true, null));
+            Results.Add(new CheckResult(name, true, null, Stopwatch.GetElapsedTime(start).TotalMilliseconds));
             Console.WriteLine($"{name}: PASS");
         }
         catch (Exception error)
         {
-            Results.Add(new CheckResult(name, false, error.ToString()));
+            Results.Add(new CheckResult(name, false, error.ToString(), Stopwatch.GetElapsedTime(start).TotalMilliseconds));
             Console.Error.WriteLine($"{name}: FAIL: {error.Message} (0x{error.HResult:X8})");
         }
     }
@@ -454,5 +530,5 @@ internal static class Program
         return versions;
     }
 
-    private sealed record CheckResult(string Name, bool Passed, string? Error);
+    private sealed record CheckResult(string Name, bool Passed, string? Error, double? ElapsedMilliseconds = null);
 }
