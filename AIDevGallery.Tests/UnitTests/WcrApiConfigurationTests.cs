@@ -263,7 +263,7 @@ public class WcrApiConfigurationTests
         {
             (ModelType.ImageDescription, "A Copilot+ PC is required."),
             (ModelType.AionInstruct, "A Copilot+ PC, or a Windows 11 PC with a supported GPU, is required."),
-            (ModelType.VideoSuperRes, "A Copilot+ PC, or a Windows 11 PC with a supported CPU, is required.")
+            (ModelType.VideoSuperRes, "A Copilot+ PC, or a Windows 11 PC with a supported GPU or CPU, is required.")
         })
         {
             var compatibility = ModelCompatibility.GetApiCompatibility(apiType, AIFeatureReadyState.DisabledByUser);
