@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>VideoScalerPrototype</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" />
+    <PackageReference Include="StyleCop.Analyzers" PrivateAssets="all" />
+    <Compile Include="..\VideoScalerPrototype\Core\*.cs" Link="Core\%(Filename)%(Extension)" />
+    <Manifest Include="$(ApplicationManifest)" />
+    <Content Include="AppxManifest.xml" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\Assets\*.png" Link="Assets\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

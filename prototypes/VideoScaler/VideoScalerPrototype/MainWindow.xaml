@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="VideoScalerPrototype.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="VideoScaler camera and video prototype">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <Grid Padding="24" RowSpacing="16" RowDefinitions="Auto,Auto,Auto,Auto,*,Auto"
+          Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+        <StackPanel Spacing="6">
+            <TextBlock Text="VideoScaler camera and video" Style="{StaticResource TitleTextBlockStyle}" />
+            <TextBlock Text="Standalone experimental prototype. Previews show the same processed input frame. Video playback is muted."
+                       TextWrapping="Wrap" />
+        </StackPanel>
+
+        <Grid Grid.Row="1" ColumnDefinitions="*,*,*,Auto" ColumnSpacing="12">
+            <ComboBox x:Name="ScenarioBox" Header="Scenario" HorizontalAlignment="Stretch"
+                      AutomationProperties.Name="Scenario" SelectionChanged="ScenarioChanged" />
+            <ComboBox x:Name="DeviceBox" Grid.Column="1" Header="Execution device" HorizontalAlignment="Stretch"
+                      AutomationProperties.Name="Execution device" />
+            <ComboBox x:Name="QualityBox" Grid.Column="2" Header="Quality preference" HorizontalAlignment="Stretch"
+                      AutomationProperties.Name="Quality preference" />
+            <ComboBox x:Name="ScaleBox" Grid.Column="3" Header="Output scale" MinWidth="110"
+                      AutomationProperties.Name="Output scale">
+                <ComboBoxItem Content="1x" Tag="1" />
+                <ComboBoxItem Content="2x" Tag="2" />
+            </ComboBox>
+        </Grid>
+
+        <StackPanel Grid.Row="2" Spacing="8">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button x:Name="CameraButton" Content="Start camera" Click="StartCameraClicked" />
+                <Button x:Name="VideoButton" Content="Open video file" Click="OpenVideoClicked" />
+                <Button x:Name="PauseButton" Content="Pause" Click="PauseClicked" IsEnabled="False" />
+                <Button x:Name="StopButton" Content="Stop / cancel" Click="StopClicked" IsEnabled="False" />
+                <ProgressRing x:Name="BusyRing" Width="24" Height="24" IsActive="False"
+                              AutomationProperties.Name="Preparing video processing" />
+            </StackPanel>
+            <TextBlock x:Name="ScenarioHelp" TextWrapping="Wrap" />
+            <TextBlock Text="Stop before changing processing options. Starting another source resets the scaler's frame history."
+                       TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+        </StackPanel>
+
+        <InfoBar x:Name="ErrorBar" Grid.Row="3" Severity="Error" IsOpen="False"
+                 IsClosable="True" Title="Processing could not continue" />
+
+        <Grid Grid.Row="4" ColumnDefinitions="*,*" ColumnSpacing="16" MinHeight="220" MaxHeight="480">
+            <Grid RowDefinitions="Auto,*,Auto" RowSpacing="8">
+                <TextBlock Text="Original frame" Style="{StaticResource SubtitleTextBlockStyle}" />
+                <Border Grid.Row="1" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        CornerRadius="8" Padding="8">
+                    <Image x:Name="OriginalImage" Stretch="Uniform" AutomationProperties.Name="Original input frame" />
+                </Border>
+                <TextBlock x:Name="InputDimensions" Grid.Row="2" Text="Input: --" />
+            </Grid>
+            <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto" RowSpacing="8">
+                <TextBlock x:Name="ProcessedTitle" Text="Processed frame" Style="{StaticResource SubtitleTextBlockStyle}" />
+                <Border Grid.Row="1" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        CornerRadius="8" Padding="8">
+                    <Image x:Name="ProcessedImage" Stretch="Uniform" AutomationProperties.Name="Processed output frame" />
+                </Border>
+                <TextBlock x:Name="OutputDimensions" Grid.Row="2" Text="Output: --" />
+            </Grid>
+        </Grid>
+
+        <StackPanel Grid.Row="5" Spacing="4">
+            <TextBlock x:Name="StatusText" Text="Choose a camera or a video file to start."
+                       TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+            <TextBlock x:Name="TimingText" Text="Scale time: -- | Displayed frames/s: --"
+                       AutomationProperties.LiveSetting="Off" />
+            <TextBlock x:Name="PositionText" Text="" AutomationProperties.LiveSetting="Off" />
+        </StackPanel>
+    </Grid>
+    </ScrollViewer>
+</Window>
