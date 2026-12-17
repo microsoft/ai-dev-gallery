@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
+         xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+         xmlns:systemai="http://schemas.microsoft.com/appx/manifest/systemai/windows10"
+         IgnorableNamespaces="uap uap10 rescap systemai">
+  <Identity Name="AIDevGallery.VideoScalerPrototype" Version="1.0.1.0"
+            Publisher="CN=Fabrikam Corporation, O=Fabrikam Corporation, L=Redmond, S=Washington, C=US" />
+  <Properties>
+    <DisplayName>VideoScaler Gallery Prototype</DisplayName>
+    <PublisherDisplayName>Windows AI Samples</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+    <uap10:AllowExternalContent>true</uap10:AllowExternalContent>
+  </Properties>
+  <Resources><Resource Language="en-us" /></Resources>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.22621.0" MaxVersionTested="10.0.26226.0" />
+  </Dependencies>
+  <Applications>
+    <Application Id="App" Executable="VideoScalerPrototype.exe"
+                 uap10:TrustLevel="mediumIL" uap10:RuntimeBehavior="win32App">
+      <uap:VisualElements DisplayName="VideoScaler Gallery Prototype"
+                          Description="Camera and video-file VideoScaler prototype"
+                          BackgroundColor="transparent"
+                          Square150x150Logo="Assets\Square150x150Logo.scale-200.png"
+                          Square44x44Logo="Assets\Square44x44Logo.scale-200.png" />
+    </Application>
+  </Applications>
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+    <systemai:Capability Name="systemAIModels" />
+    <DeviceCapability Name="webcam" />
+  </Capabilities>
+</Package>
