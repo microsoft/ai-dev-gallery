@@ -263,7 +263,7 @@ public class WcrApiConfigurationTests
         {
             (ModelType.ImageDescription, "A Copilot+ PC is required."),
             (ModelType.AionInstruct, "A Copilot+ PC, or a Windows 11 PC with a supported GPU, is required."),
-            (ModelType.SpeechRecognition, "A Copilot+ PC, or a Windows 11 PC with a supported CPU, is required.")
+            (ModelType.VideoSuperRes, "A Copilot+ PC, or a Windows 11 PC with a supported GPU or CPU, is required.")
         })
         {
             var compatibility = ModelCompatibility.GetApiCompatibility(apiType, AIFeatureReadyState.DisabledByUser);
@@ -355,10 +355,15 @@ public class WcrApiConfigurationTests
     }
 
     [TestMethod]
-    public void GetHardwareRequirementInfoSpeechAndVsrMentionCpu()
+    public void GetHardwareRequirementInfoCpuCapableApisMentionCpu()
     {
-        foreach (var modelType in new[] { ModelType.SpeechRecognition, ModelType.VideoSuperRes })
+        foreach (var (modelType, api) in ModelTypeHelpers.ApiDefinitionDetails)
         {
+            if (api.SupportedHardwareAccelerators?.Contains(HardwareAccelerator.CPU) != true)
+            {
+                continue;
+            }
+
             var (requirement, _) = WcrApiHelpers.GetHardwareRequirementInfo(modelType);
 
             StringAssert.Contains(
@@ -366,6 +371,52 @@ public class WcrApiConfigurationTests
                 "CPU",
                 $"{modelType} also runs on CPU, so its requirement should mention CPU.");
         }
+    }
+
+    [TestMethod]
+    public void ApiDefinitionsMatchNavigationAndDocumentationSamples()
+    {
+        Assert.IsFalse(ModelTypeHelpers.DisabledApiTypes.Overlaps(ModelTypeHelpers.ApiDefinitionDetails.Keys));
+        CollectionAssert.AreEquivalent(
+            ModelTypeHelpers.ApiDefinitionDetails.Keys.ToList(),
+            ModelTypeHelpers.ParentMapping[ModelType.WCRAPIs]);
+
+        foreach (var (modelType, api) in ModelTypeHelpers.ApiDefinitionDetails)
+        {
+            if (!string.IsNullOrWhiteSpace(api.SampleIdToShowInDocs))
+            {
+                Assert.IsTrue(
+                    SampleDetails.Samples.Any(sample => sample.Id == api.SampleIdToShowInDocs),
+                    $"{modelType} must reference an available documentation sample.");
+            }
+        }
+    }
+
+    [TestMethod]
+    public void GallerySamplesHaveEnabledModelsForEachRequiredSlot()
+    {
+        foreach (var sample in SampleDetails.Samples)
+        {
+            Assert.IsTrue(sample.Model1Types.Count > 0 && sample.Model2Types is not { Count: 0 }, $"{sample.Name} has an empty model slot.");
+            foreach (var modelType in sample.Model1Types.Concat(sample.Model2Types ?? []))
+            {
+                Assert.IsFalse(ModelTypeHelpers.DisabledApiTypes.Contains(modelType), $"{sample.Name} still offers disabled API {modelType}.");
+            }
+        }
+    }
+
+    [TestMethod]
+    public void LiveTranscriptionKeepsWhisperAndTracksSpeechRecognitionAvailability()
+    {
+        var modelTypes = SampleDetails.Samples
+            .Where(sample => sample.Scenario == ScenarioType.AudioAndVideoTranscribeLiveAudio)
+            .SelectMany(sample => sample.Model1Types)
+            .ToList();
+
+        CollectionAssert.Contains(modelTypes, ModelType.Whisper);
+        Assert.AreEqual(
+            ModelTypeHelpers.ApiDefinitionDetails.ContainsKey(ModelType.SpeechRecognition),
+            modelTypes.Contains(ModelType.SpeechRecognition));
     }
 
     [TestMethod]

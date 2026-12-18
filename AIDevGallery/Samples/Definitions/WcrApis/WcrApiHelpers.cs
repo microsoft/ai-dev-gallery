@@ -93,7 +93,7 @@ internal static class WcrApiHelpers
             ModelType.VideoSuperRes, VideoScaler.GetReadyState
         },
         {
-            ModelType.SpeechRecognition, SpeechRecognitionModel.GetReadyState
+            ModelType.SpeechRecognition, () => SpeechRecognitionModelFactory.Default.GetReadyState()
         }
     };
 
@@ -152,7 +152,7 @@ internal static class WcrApiHelpers
         }
     };
 
-    // SpeechRecognitionModel.EnsureReadyAsync reports progress as SpeechRecognitionModelProgress,
+    // SpeechRecognitionModelFactory.EnsureReadyAsync reports progress as SpeechRecognitionModelProgress,
     // so adapt it to the IAsyncOperationWithProgress<AIFeatureReadyResult, double> shape the gallery expects.
     private static IAsyncOperationWithProgress<AIFeatureReadyResult, double> EnsureSpeechRecognitionModelReadyAsync()
     {
@@ -162,7 +162,7 @@ internal static class WcrApiHelpers
             var catalog = ExecutionProviderCatalog.GetDefault();
             await catalog.EnsureAndRegisterCertifiedAsync().AsTask(cancellationToken);
 
-            var inner = SpeechRecognitionModel.EnsureReadyAsync();
+            var inner = SpeechRecognitionModelFactory.Default.EnsureReadyAsync();
             inner.Progress = (_, p) => progress.Report(p.Progress);
             using var registration = cancellationToken.Register(() => inner.Cancel());
             return await inner;

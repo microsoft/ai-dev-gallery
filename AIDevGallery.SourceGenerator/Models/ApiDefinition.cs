@@ -21,4 +21,8 @@ internal class ApiDefinition
 
     // Optional. The API's own "supported hardware" documentation page.
     public string? SupportedHardwareUrl { get; init; } = null;
+
+    // Optional. When true, the API enum value is preserved so code continues to compile,
+    // but the API is hidden from ApiDefinitionDetails and ParentMapping.
+    public bool IsDisabled { get; init; }
 }

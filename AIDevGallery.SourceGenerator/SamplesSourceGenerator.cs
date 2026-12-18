@@ -364,7 +364,7 @@ internal class SamplesSourceGenerator : IIncrementalGenerator
 
                     WellKnownTypeSymbols typeSymbols = new(context.SemanticModel.Compilation);
 
-                    if (!typeSymbol.TryGetAttributeWithType(typeSymbols.GallerySampleAttribute, out AttributeData? attributeData))
+                    if (!typeSymbol.TryGetAttributeWithType(typeSymbols.GallerySampleAttribute, out AttributeData? attributeData) || attributeData == null)
                     {
                         return null;
                     }
@@ -385,11 +385,6 @@ internal class SamplesSourceGenerator : IIncrementalGenerator
                     var sampleXamlCsFile = Directory.GetFiles(folder).Where(f => f.EndsWith($"\\{fileNameWithoutExtension}.xaml.cs", StringComparison.InvariantCultureIgnoreCase)).FirstOrDefault();
 
                     var sampleXamlCsFileContent = SampleSourceCleanUp(File.ReadAllText(sampleXamlCsFile), sampleXamlCsFile, SamplesConstants.BaseNamespace, true, fileNameWithoutExtension);
-
-                    if (attributeData == null)
-                    {
-                        return null;
-                    }
 
                     try
                     {
@@ -451,6 +446,22 @@ internal class SamplesSourceGenerator : IIncrementalGenerator
                 [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
                 internal static class SampleDetails
                 {
+                    static SampleDetails()
+                    {
+                        if (ModelTypeHelpers.DisabledApiTypes.Count == 0)
+                        {
+                            return;
+                        }
+
+                        foreach (var sample in Samples)
+                        {
+                            sample.Model1Types.RemoveAll(ModelTypeHelpers.DisabledApiTypes.Contains);
+                            sample.Model2Types?.RemoveAll(ModelTypeHelpers.DisabledApiTypes.Contains);
+                        }
+
+                        Samples.RemoveAll(sample => sample.Model1Types.Count == 0 || sample.Model2Types is { Count: 0 });
+                    }
+
                     private static List<SharedCodeEnum> GetSharedCodeFrom(System.Type type)
                     {
                         return type.GetCustomAttributes(typeof(GallerySampleAttribute), false)
