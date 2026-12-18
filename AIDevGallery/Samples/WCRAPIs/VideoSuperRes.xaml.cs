@@ -15,6 +15,7 @@ using System;
 using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
+using Windows.Graphics.DirectX;
 using Windows.Graphics.Imaging;
 using Windows.Media;
 
@@ -33,9 +34,11 @@ namespace AIDevGallery.Samples.WCRAPIs;
 internal sealed partial class VideoSuperRes : BaseSamplePage
 {
     private readonly SemaphoreSlim _frameProcessingLock = new(1, 1);
-    private bool _isProcessing;
+    private CancellationTokenSource? _session;
+    private bool _isUnloaded;
     private VideoScaler? _videoScaler;
     private VideoFrame? _outputVideoFrame;
+    private SoftwareBitmapSource? _bitmapSource;
     private int _outputWidth;
     private int _outputHeight;
     private int _originalImageWidth = 1280;
@@ -49,203 +52,230 @@ internal sealed partial class VideoSuperRes : BaseSamplePage
 
     private async void VideoSuperResUnloaded(object sender, RoutedEventArgs e)
     {
-        lock (this)
+        _isUnloaded = true;
+        await StopAsync();
+    }
+
+    private async Task StopAsync(Exception? error = null)
+    {
+        if (_session is not { } session)
         {
-            CameraPreviewControl.CameraHelper.FrameArrived -= CameraPreviewControl_FrameArrived!;
-            CameraPreviewControl.PreviewFailed -= CameraPreviewControl_PreviewFailed!;
-            CameraPreviewControl.Stop();
+            return;
         }
 
-        await CameraPreviewControl.CameraHelper.CleanUpAsync();
+        _session = null;
+        var wasCanceled = session.IsCancellationRequested;
+        session.Cancel();
+        ProcessedVideoImage.Source = null;
         await _frameProcessingLock.WaitAsync();
         try
         {
+            CameraPreviewControl.PreviewFailed -= CameraPreviewControl_PreviewFailed;
+            CameraPreviewControl.SizeChanged -= CameraPreviewControl_SizeChanged;
+            if (CameraPreviewControl.CameraHelper is { } cameraHelper)
+            {
+                cameraHelper.FrameArrived -= CameraPreviewControl_FrameArrived;
+                try
+                {
+                    CameraPreviewControl.Stop();
+                }
+                finally
+                {
+                    await cameraHelper.CleanUpAsync();
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"Failed to stop camera preview: {ex.Message}");
+        }
+        finally
+        {
+            _bitmapSource?.Dispose();
+            _bitmapSource = null;
             _outputVideoFrame?.Dispose();
             _outputVideoFrame = null;
             _videoScaler?.Dispose();
             _videoScaler = null;
-        }
-        finally
-        {
+            session.Dispose();
             _frameProcessingLock.Release();
+        }
+
+        if (error != null && !wasCanceled && !_isUnloaded)
+        {
+            ShowException(error, $"Video Super Resolution failed: {error.Message}");
         }
     }
 
     protected override async Task LoadModelAsync(SampleNavigationParameters sampleParams)
     {
+        _isUnloaded = false;
+        _session = CancellationTokenSource.CreateLinkedTokenSource(sampleParams.CancellationToken);
+        var token = _session.Token;
         try
         {
-            await InitializeCameraPreviewControl();
-
-            var catalog = ExecutionProviderCatalog.GetDefault();
-            await catalog.EnsureAndRegisterCertifiedAsync();
-
-            var readyState = VideoScaler.GetReadyState();
-            if (readyState == AIFeatureReadyState.NotSupportedOnCurrentSystem)
+            token.ThrowIfCancellationRequested();
+            if (VideoScaler.GetReadyState() != AIFeatureReadyState.Ready)
             {
-                ShowException(null, "Video Scaler is not supported on current system (hardware requirements not met).");
+                await StopAsync(new InvalidOperationException("This feature is currently unavailable on this device."));
+                return;
             }
 
-            if (readyState == AIFeatureReadyState.NotReady)
-            {
-                var operation = await VideoScaler.EnsureReadyAsync();
-
-                if (operation.Status != AIFeatureReadyResultState.Success)
-                {
-                    ShowException(null, "Video Scaler is not available.");
-                }
-            }
-
-            _videoScaler = await VideoScaler.CreateAsync();
+            await StartAsync(token);
         }
         catch (Exception ex)
         {
-            ShowException(ex, "Failed to load model.");
+            await StopAsync(ex);
         }
-
-        sampleParams.NotifyCompletion();
-    }
-
-    private async Task InitializeCameraPreviewControl()
-    {
-        var cameraHelper = CameraPreviewControl.CameraHelper;
-        CameraPreviewControl.PreviewFailed += CameraPreviewControl_PreviewFailed!;
-        await CameraPreviewControl.StartAsync(cameraHelper!);
-        CameraPreviewControl.CameraHelper.FrameArrived += CameraPreviewControl_FrameArrived!;
-        CameraPreviewControl.SizeChanged += CameraPreviewControl_SizeChanged;
-    }
-
-    private void CameraPreviewControl_PreviewFailed(object sender, PreviewFailedEventArgs e)
-    {
-        // Handle preview failure
-    }
-
-    private async void CameraPreviewControl_FrameArrived(object sender, FrameEventArgs e)
-    {
-        if (e.VideoFrame?.SoftwareBitmap == null || _isProcessing)
+        finally
         {
-            return;
+            sampleParams.NotifyCompletion();
         }
+    }
 
+    private async Task StartAsync(CancellationToken token)
+    {
+        await _frameProcessingLock.WaitAsync(token);
+        try
+        {
+            var catalog = ExecutionProviderCatalog.GetDefault();
+            await catalog.EnsureAndRegisterCertifiedAsync().AsTask(token);
+            token.ThrowIfCancellationRequested();
+
+            _videoScaler = await VideoScaler.CreateAsync();
+            token.ThrowIfCancellationRequested();
+
+            CameraPreviewControl.PreviewFailed += CameraPreviewControl_PreviewFailed;
+            await CameraPreviewControl.StartAsync();
+            token.ThrowIfCancellationRequested();
+
+            CameraPreviewControl.CameraHelper.FrameArrived += CameraPreviewControl_FrameArrived;
+            CameraPreviewControl.SizeChanged += CameraPreviewControl_SizeChanged;
+        }
+        finally
+        {
+            _frameProcessingLock.Release();
+        }
+    }
+
+    private async void CameraPreviewControl_PreviewFailed(object? sender, PreviewFailedEventArgs e)
+    {
+        await StopAsync(new InvalidOperationException($"Camera preview failed: {e.Error}"));
+    }
+
+    private void CameraPreviewControl_FrameArrived(object? sender, FrameEventArgs e)
+    {
         if (!_frameProcessingLock.Wait(0))
         {
             return;
         }
 
+        VideoFrame? frame = null;
         try
         {
-            _isProcessing = true;
-            await ProcessFrame(e.VideoFrame);
+            frame = e.VideoFrame;
+            if (frame != null && DispatcherQueue.TryEnqueue(async () => await ProcessFrameAsync(frame)))
+            {
+                return;
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"Failed to queue camera frame: {ex.Message}");
+        }
+
+        ReleaseFrame(frame);
+    }
+
+    private void ReleaseFrame(VideoFrame? frame)
+    {
+        try
+        {
+            frame?.Dispose();
         }
         finally
         {
-            _isProcessing = false;
             _frameProcessingLock.Release();
         }
     }
 
-    private async Task ProcessFrame(VideoFrame videoFrame)
+    private async Task ProcessFrameAsync(VideoFrame frame)
     {
-        // Process the frame with super resolution model
-        var processedBitmap = await Task.Run(async () =>
+        Exception? failure = null;
+        try
         {
-            int width = 0;
-            int height = 0;
-            var inputD3dSurface = videoFrame.Direct3DSurface;
-            if (inputD3dSurface != null)
+            if (_session is not { IsCancellationRequested: false } session || _videoScaler is not { } scaler)
             {
-                Debug.Assert(inputD3dSurface.Description.Format == Windows.Graphics.DirectX.DirectXPixelFormat.NV12, "input in NV12 format");
-                width = inputD3dSurface.Description.Width;
-                height = inputD3dSurface.Description.Height;
-            }
-            else
-            {
-                var softwareBitmap = videoFrame.SoftwareBitmap;
-                if (softwareBitmap == null)
-                {
-                    return null;
-                }
-
-                Debug.Assert(softwareBitmap.BitmapPixelFormat == BitmapPixelFormat.Nv12, "input in NV12 format");
-
-                width = softwareBitmap.PixelWidth;
-                height = softwareBitmap.PixelHeight;
+                return;
             }
 
-            try
+            using var bitmap = await Task.Run(() => ScaleFrameAsync(frame, scaler), session.Token);
+            if (session.IsCancellationRequested)
             {
-                if (inputD3dSurface == null)
-                {
-                    // Create Direct3D11-backed VideoFrame for input
-                    using var inputVideoFrame = VideoFrame.CreateAsDirect3D11SurfaceBacked(
-                        Windows.Graphics.DirectX.DirectXPixelFormat.NV12,
-                        width,
-                        height);
-
-                    if (inputVideoFrame.Direct3DSurface == null)
-                    {
-                        return null;
-                    }
-
-                    // Copy the software bitmap to the Direct3D-backed frame
-                    await videoFrame.CopyToAsync(inputVideoFrame);
-
-                    inputD3dSurface = inputVideoFrame.Direct3DSurface;
-                }
-
-                // Create or resize output surface (BGRA8 format for display)
-                if (_outputVideoFrame == null || _outputWidth != width || _outputHeight != height)
-                {
-                    _outputVideoFrame?.Dispose();
-
-                    _outputVideoFrame = VideoFrame.CreateAsDirect3D11SurfaceBacked(
-                        Windows.Graphics.DirectX.DirectXPixelFormat.B8G8R8A8UIntNormalized,
-                        width,
-                        height);
-                    _outputWidth = width;
-                    _outputHeight = height;
-                }
-
-                var outputD3dSurface = _outputVideoFrame.Direct3DSurface;
-                if (outputD3dSurface == null)
-                {
-                    return null;
-                }
-
-                // Scale the frame using VideoScaler
-                var result = _videoScaler!.Scale(inputD3dSurface, outputD3dSurface, new VideoScalerOptions());
-
-                if (result.Status == VideoScalerStatus.Success)
-                {
-                    var outputBitmap = await SoftwareBitmap.CreateCopyFromSurfaceAsync(
-                        outputD3dSurface,
-                        BitmapAlphaMode.Premultiplied);
-
-                    return outputBitmap;
-                }
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"ProcessFrame error: {ex.Message}");
+                return;
             }
 
-            return null;
-        });
-
-        if (processedBitmap == null)
+            _bitmapSource ??= new SoftwareBitmapSource();
+            await _bitmapSource.SetBitmapAsync(bitmap);
+            if (!session.IsCancellationRequested && ProcessedVideoImage.Source == null)
+            {
+                ProcessedVideoImage.Source = _bitmapSource;
+            }
+        }
+        catch (Exception ex)
         {
-            return;
+            failure = ex;
+        }
+        finally
+        {
+            ReleaseFrame(frame);
         }
 
-        DispatcherQueue.TryEnqueue(async () =>
+        if (failure != null)
         {
-            using (processedBitmap)
-            {
-                var source = new SoftwareBitmapSource();
-                await source.SetBitmapAsync(processedBitmap);
-                ProcessedVideoImage.Source = source;
-            }
-        });
+            await StopAsync(failure);
+        }
+    }
+
+    private async Task<SoftwareBitmap> ScaleFrameAsync(VideoFrame videoFrame, VideoScaler scaler)
+    {
+        var inputSurface = videoFrame.Direct3DSurface;
+        using var inputFrame = inputSurface == null && videoFrame.SoftwareBitmap is { } bitmap
+            ? VideoFrame.CreateAsDirect3D11SurfaceBacked(DirectXPixelFormat.NV12, bitmap.PixelWidth, bitmap.PixelHeight)
+            : null;
+        if (inputFrame != null)
+        {
+            await videoFrame.CopyToAsync(inputFrame);
+            inputSurface = inputFrame.Direct3DSurface;
+        }
+
+        if (inputSurface == null)
+        {
+            throw new InvalidOperationException("The camera frame has no readable video surface.");
+        }
+
+        var size = inputSurface.Description;
+        if (_outputVideoFrame == null || _outputWidth != size.Width || _outputHeight != size.Height)
+        {
+            var outputFrame = VideoFrame.CreateAsDirect3D11SurfaceBacked(
+                DirectXPixelFormat.B8G8R8A8UIntNormalized,
+                size.Width,
+                size.Height);
+            _outputVideoFrame?.Dispose();
+            _outputVideoFrame = outputFrame;
+            _outputWidth = size.Width;
+            _outputHeight = size.Height;
+        }
+
+        var outputSurface = _outputVideoFrame.Direct3DSurface
+            ?? throw new InvalidOperationException("Could not create the enhanced video surface.");
+        var result = scaler.Scale(inputSurface, outputSurface, new VideoScalerOptions());
+        if (result.Status != VideoScalerStatus.Success)
+        {
+            throw new InvalidOperationException($"Could not enhance the frame ({result.Status}).");
+        }
+
+        return await SoftwareBitmap.CreateCopyFromSurfaceAsync(outputSurface, BitmapAlphaMode.Premultiplied);
     }
 
     private void CameraPreviewControl_SizeChanged(object sender, Microsoft.UI.Xaml.SizeChangedEventArgs e)
