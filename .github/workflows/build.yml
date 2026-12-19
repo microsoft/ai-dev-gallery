@@ -32,7 +32,7 @@ jobs:
       with:
         fetch-depth: 0
     - name: Setup .NET
-      uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+      uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
       with:
         dotnet-version: 9.0.x
     - name: Add msbuild to PATH
@@ -77,7 +77,7 @@ jobs:
           **/coverage.opencover.xml
     - name: Display Test Report
       if: always()
-      uses: dorny/test-reporter@d1b5dff021aa968b288b02285a8bf47471c5928a # v3.2.0
+      uses: dorny/test-reporter@cfe4f467e06cc05e761e95598cef167f4cdde525 # v3.3.1
       with:
         name: Unit Test Report - ${{ matrix.dotnet-arch }}
         path: 'TestResults/*.trx'
@@ -104,7 +104,7 @@ jobs:
       with:
         fetch-depth: 0
     - name: Setup .NET
-      uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+      uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
       with:
         dotnet-version: 9.0.x
     - name: Add msbuild to PATH
@@ -163,7 +163,7 @@ jobs:
       with:
         fetch-depth: 0
     - name: Setup .NET
-      uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
+      uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
       with:
         dotnet-version: 9.0.x
     - name: Add msbuild to PATH
@@ -288,7 +288,7 @@ jobs:
           **/coverage.opencover.xml
     - name: Display Test Report
       if: always()
-      uses: dorny/test-reporter@d1b5dff021aa968b288b02285a8bf47471c5928a # v3.2.0
+      uses: dorny/test-reporter@cfe4f467e06cc05e761e95598cef167f4cdde525 # v3.3.1
       with:
         name: Accessibility Test Report - ${{ matrix.dotnet-arch }}
         path: 'TestResults/*.trx'
